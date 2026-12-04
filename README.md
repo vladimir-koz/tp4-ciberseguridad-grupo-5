@@ -1,278 +1,72 @@
-# ☕ Cafetería Origen — proyecto didáctico de Ciberseguridad
+# Cafetería Origen
 
-> Sitio web + API de una cafetería de especialidad **deliberadamente vulnerable**,
-> para el práctico de **Redes y Seguridad (Programación IV)**.
->
-> La historia es la de **Valentina**, que abrió una cafetería de especialidad y
-> necesita ordenar los pedidos que hoy anota en un cuaderno.
+Aplicación para el trabajo final de Programación IV de UTN FRBB. El sitio permite consultar el catálogo, armar un pedido y publicar reseñas. El panel administrativo reúne los pedidos, productos, reportes y usuarios. La aplicación usa una API REST en Express 4 y TypeScript, una interfaz en JavaScript y PostgreSQL 16.
 
-El proyecto **funciona**: la web anda, la API responde, los pedidos se calculan
-y los tests pasan. Sobre esa base hay **fallas de seguridad reales** (OWASP Top 10)
-que los alumnos tienen que encontrar, observar, explicar y corregir.
+La base del proyecto está identificada por el tag `tp4-final`. Su [documentación histórica](docs/tp4/README.md) y su [informe](docs/tp4/informe/INFORME.md) quedan en `docs/tp4/`.
 
----
+## Instalación y configuración
 
-## 1. Levantar el proyecto
-
-Requisitos: **Docker Desktop** (o Docker Engine + Compose v2).
-
-Para una **primera instalación con una base nueva**, prepará las credenciales
-locales antes de levantar los contenedores:
+Para ejecutar la aplicación, usá Docker con Compose. Desde la raíz del repositorio, en una instalación nueva, copiá la plantilla:
 
 ```bash
-cd cafeteria-origen
 cp .env.example .env
 ```
 
-En PowerShell, usá `Copy-Item .env.example .env` en lugar de `cp`.
+Completá `.env` con estos valores.
 
-Generá **dos contraseñas aleatorias diferentes**, por ejemplo con un gestor de
-contraseñas o ejecutando `openssl rand -hex 32` una vez por contraseña.
-Completá en `.env` los campos vacíos:
+| Variable | Uso |
+|---|---|
+| `POSTGRES_PASSWORD` | Contraseña del administrador de PostgreSQL. |
+| `DB_PASSWORD` | Contraseña del rol de aplicación `origen_app`. Usá un valor aleatorio distinto del anterior. |
+| `APP_PORT` | Puerto publicado en el host. Usa 8080 por defecto. Si está ocupado, elegí un puerto libre. |
+| `SESSION_SECRET` | Opcional. Si se configura, debe tener al menos 32 caracteres. |
 
-- `POSTGRES_PASSWORD`: contraseña del administrador de PostgreSQL (`postgres`).
-- `DB_PASSWORD`: contraseña del usuario de aplicación (`origen_app`).
+Podés generar cada contraseña con `openssl rand -hex 32`. Mantené `.env` fuera de Git. Los scripts de inicialización de PostgreSQL se ejecutan cuando el volumen está vacío. Si ya existe un volumen, cambiar `.env` requiere actualizar las credenciales de la base por separado.
 
-Conservá `DB_USER=origen_app`: la app no debe usar el superusuario. No dejes
-contraseñas vacías ni publiques `.env`; está ignorado por Git y excluido del
-contexto de construcción Docker. En Linux/macOS podés restringir sus permisos
-con `chmod 600 .env`.
-
-Desde ese mismo directorio, Compose lee `.env` y pasa las credenciales a los
-servicios correspondientes:
+## Ejecución
 
 ```bash
 docker compose config -q
 docker compose up -d --build --wait
 ```
 
-`config -q` valida sin mostrar las contraseñas; `--wait` espera a que los
-servicios estén saludables. Las contraseñas faltantes o vacías impiden el
-arranque intencionalmente.
+Con el puerto predeterminado, abrí [el sitio](http://localhost:8080/) o [el panel](http://localhost:8080/admin.html). El endpoint de salud es [`/api/salud`](http://localhost:8080/api/salud). Si cambiaste `APP_PORT`, usá ese puerto en las URL.
 
-Si preferís guardar el archivo fuera del repositorio, usá
-`docker compose --env-file /ruta/privada/origen.env ...` y repetí ese argumento
-en **todos** los comandos Compose, incluidos los de evaluación.
-
-**Si ya existe un volumen con datos**, cambiar `.env` no actualiza contraseñas,
-roles ni reglas de autenticación de PostgreSQL. No borres el volumen para
-aplicar esta corrección: coordiná la actualización de roles, contraseñas y
-`pg_hba.conf` antes de recrear los servicios con la nueva configuración.
-
-| Qué | Dónde |
-|---|---|
-| Sitio web | http://localhost:8080 |
-| Panel de administración | http://localhost:8080/admin.html |
-| API | http://localhost:8080/api |
-| Healthcheck | http://localhost:8080/api/salud |
-
-> **Si el puerto 8080 está ocupado** (es muy común en máquinas con varios
-> proyectos): `export APP_PORT=8090` (Linux/macOS) o `$env:APP_PORT=8090`
-> (PowerShell) antes de `docker compose up -d`.
-
-Otros comandos:
+Para consultar el estado y los logs de la aplicación:
 
 ```bash
-docker compose ps              # estado de los contenedores
-docker compose logs -f app     # logs de la aplicación
-docker compose restart app     # reiniciar tras editar código
-docker compose down            # bajar los contenedores
+docker compose ps
+docker compose logs app
 ```
 
-### Editar código
+## Testing
 
-El código está **montado desde el host** (`./src`, `./tests`, `./scripts`), así que
-se edita con el IDE y el contenedor toma los cambios al reiniciar:
+Sobre una instancia local de prueba con su propia base, ejecutá las baterías del proyecto y el chequeo de tipos:
 
 ```bash
-docker compose restart app
+docker compose exec -T app npm test
+docker compose exec -T app npm run test:seguridad
+docker compose exec -T app npm run check:security
+docker compose exec -T app npm run typecheck
 ```
 
-### Correr los tests
+Los primeros dos comandos ejecutan las pruebas funcionales y de seguridad. El tercero revisa el código y la configuración con el checklist estático. Las suites que usan PostgreSQL escriben datos de prueba, así que deben conectarse al volumen de la instancia de prueba.
 
-Hay **dos baterías**, y conviene entender la diferencia:
+## Desarrollo con OpenSpec
 
-| Comando | Qué mide | Al empezar | Al terminar |
-|---|---|---|---|
-| `npm test` | **Funcional**: el negocio (catálogo, pedidos, login, reportes) | ✔ en verde | ✔ en verde |
-| `npm run test:seguridad` | **Seguridad**: comprueba que las fallas estén corregidas | ✘ en rojo | ✔ en verde |
-| `npm run test:todo` | Las dos juntas | — | — |
-
-Los **tres comandos de evaluación**, desde el directorio del proyecto y con
-`.env` configurado, son:
+Instalá OpenSpec 1.16.1 como herramienta de desarrollo con Node.js 22.12 o superior:
 
 ```bash
-docker compose exec app npm test              # tests funcionales
-docker compose exec app npm run test:seguridad # batería de seguridad
-docker compose exec app npm run check:security # checklist estático
+npm install --global @fission-ai/openspec@1.16.1
+openspec --version
+openspec list
 ```
 
-Opcionalmente, `docker compose exec app npm run test:todo` ejecuta ambas
-baterías. Los comandos de seguridad y checklist pueden devolver código 1
-mientras queden vulnerabilidades de otras tareas; eso no implica un fallo de
-conexión ni autoriza a debilitar PostgreSQL.
+El repositorio incluye la configuración en `openspec/config.yaml` y las reglas compartidas en [`AGENTS.md`](AGENTS.md). Codex descubre las skills en `.agents/skills/` al abrir la raíz del repositorio.
 
-> **La batería funcional** describe el comportamiento del negocio. Debe quedar
-> **en verde antes de las correcciones y en verde después** (los helpers ya
-> buscan el token anti-CSRF si existe, así que el token no los rompe).
->
-> **La batería de seguridad** (`tests/seguridad*.test.ts`) es la que comprueba que
-> las vulnerabilidades estén **solucionadas**: al principio falla casi entera,
-> porque el proyecto es vulnerable a propósito. Cada test que falla dice **qué
-> corregir y en qué archivo**. Es la **rúbrica automática** del práctico.
+1. Creá la rama de tarea desde `dev` actualizado.
+2. Prepará la propuesta, el diseño, la especificación y las tareas con OpenSpec. En Codex usá `$openspec-propose`. Validá el cambio con `openspec validate <id-del-cambio> --strict` y abrí el PR de especificación hacia `dev`.
+3. Con la especificación aprobada, registrá las pruebas y la implementación en commits separados. Conservá el RED real cuando corresponda y verificá el GREEN antes de abrir el PR de implementación hacia `dev`.
+4. `master` es la rama estable. El PR final integra `dev` hacia `master`.
 
-### Correr la checklist de seguridad
-
-```bash
-docker compose exec app npm run check:security
-```
-
-Devuelve **1** mientras queden controles críticos sin cubrir. Es el **análisis
-estático** que complementa a la batería: mira el código, no ejecuta ataques.
-El objetivo es que termine en `✔` sin que se rompan los tests.
-
----
-
-## 2. Usuarios de prueba
-
-| Usuario | Contraseña | Rol | Qué sirve para |
-|---|---|---|---|
-| `admin` | `admin` | admin | Credencial **por defecto** (falla de configuración) |
-| `valentina` | `origen2024` | admin | La dueña del negocio |
-| `barista` | `cafe123` | barista | Usuario legítimo no administrador |
-| `mozo` | `mozo123` | mozo | Personal de sala |
-| `cliente` | `cliente` | cliente | Para probar la **escalada de privilegios** |
-
-Las contraseñas están en **texto plano** en la base (falla intencional).
-
----
-
-## 3. Estructura
-
-```
-cafeteria-origen/
-├── docker-compose.yml          # app + base de datos, red propia por proyecto
-├── Dockerfile
-├── tsconfig.json               # configuración de TypeScript
-├── docker/initdb/              # esquema SQL + usuario de mínimos privilegios
-├── src/
-│   ├── server.ts               # arranque
-│   ├── app.ts                  # Express, middlewares, rutas
-│   ├── config.ts               # configuración  ← secretos hardcodeados (falla)
-│   ├── db.ts                   # pool de PostgreSQL
-│   ├── catalogo.ts             # catálogo y cálculo de precios
-│   ├── inicializar.ts          # carga inicial de datos
-│   ├── tipos.ts                # tipos compartidos (filas de la base, sesión)
-│   ├── middleware/             # sesión, auth, errores
-│   ├── services/               # lógica de negocio  ← inyecciones SQL
-│   ├── routes/                 # endpoints REST
-│   └── public/                 # el sitio web (HTML + CSS + JS)
-├── tests/                      # tests funcionales (npm test)
-│   ├── productos.test.ts
-│   ├── pedidos.test.ts
-│   ├── auth.test.ts
-│   ├── reportes.test.ts
-│   ├── seguridad.test.ts            # batería de seguridad (npm run test:seguridad)
-│   ├── seguridad-login.test.ts      # (aislada: usa el rate limiter)
-│   └── seguridad-fuerza-bruta.test.ts
-└── scripts/check-security.ts   # checklist de seguridad (npm run check:security)
-```
-
----
-
-## 4. API
-
-| Método | Ruta | Descripción |
-|---|---|---|
-| GET | `/api/productos?tipo=&variedad=&q=` | Catálogo con filtros |
-| GET | `/api/productos/variedades` | Orígenes disponibles |
-| GET | `/api/productos/:id` | Un producto |
-| POST | `/api/pedidos` | Crear pedido (devuelve el total) |
-| GET | `/api/pedidos?mesa=` | Pedidos de todas las mesas |
-| GET | `/api/pedidos/:id` | Pedido con sus items |
-| PATCH | `/api/pedidos/:id/estado` | Cambiar estado |
-| GET | `/api/reportes/facturacion` | Total facturado |
-| GET | `/api/reportes/cantidad-vendida` | Unidades por tipo |
-| GET | `/api/reportes/mas-vendido` | Producto más vendido |
-| GET | `/api/reportes/ticket-promedio` | Ticket promedio |
-| GET | `/api/reportes/ventas-por-variedad?variedad=` | Ventas por origen |
-| GET | `/api/comentarios` · POST `/api/comentarios` | Reseñas |
-| POST | `/api/auth/login` · `/api/auth/logout` · GET `/api/auth/yo` | Sesión |
-| — | `/api/admin/*` | Panel (usuarios, productos, conexión, subida de archivos) |
-| GET | `/api/_diagnostico` | Diagnóstico del servidor |
-
-### Reglas de negocio
-
-`total de un pedido = Σ (calcularPrecio(producto) × cantidad)`
-`calcularPrecio = gramos × precioPorGramo + precioBase`
-
-Precio por gramo: Brasil 140 · Colombia 180 · Etiopía 240.
-Precio base: espresso 2500 · filtrado 3200 · muffin 2500 · torta 4200.
-
-El catálogo son **20 productos**: 9 espressos + 9 filtrados + 2 de pastelería.
-
----
-
-## 5. Las fallas que hay que encontrar
-
-Están alineadas con las planillas de seguridad del apunte y con OWASP Top 10.
-La tabla es un resumen; el **inventario detallado con archivo y línea** está en
-[`VULNERABILIDADES.md`](VULNERABILIDADES.md).
-
-| # | Falla | Dónde | Control del checklist |
-|---|---|---|---|
-| 1 | **Inyección SQL** en el login | `services/usuarios.service.ts` | SQLI-01/02 |
-| 2 | **Inyección SQL** en los filtros del catálogo | `services/catalogo.service.ts` | SQLI-01/02 |
-| 3 | **Inyección SQL** en el filtro por mesa | `services/pedidos.service.ts` | SQLI-01/02 |
-| 4 | **Inyección SQL** en el reporte por origen | `services/reportes.service.ts` | SQLI-01/02 |
-| 5 | **XSS reflejado** en el buscador y en los mensajes de error | `public/js/app.js`, `routes/` | XSS-01/02 |
-| 6 | **XSS almacenado** en las reseñas | `public/js/app.js` | XSS-01/02 |
-| 7 | **XSS de DOM** en el panel | `public/js/admin.js` | XSS-01 |
-| 8 | **CSRF** en todos los formularios que cambian estado | `routes/` | CSRF-01/02 |
-| 9 | **Validación débil**: cantidades negativas, sin límites | `services/pedidos.service.ts` | VAL-01/02/03 |
-| 10 | **Subida de archivos sin restricciones** (ni extensión, ni MIME, ni tamaño) | `routes/admin.routes.ts` | VAL-04/05 |
-| 11 | **Contraseñas en texto plano** | `services/usuarios.service.ts`, `inicializar.ts` | AUTH-01/02/03 |
-| 12 | **Sin protección contra fuerza bruta** | `routes/auth.routes.ts` | AUTH-04 |
-| 13 | **Cookie de sesión sin HttpOnly/Secure/SameSite** | `middleware/sesion.ts` | AUTH-05/06 |
-| 14 | **ID de sesión predecible** (contador) | `middleware/sesion.ts` | AUTH-07/08 |
-| 15 | **Sesiones que nunca expiran** | `middleware/sesion.ts` | AUTH-09/10 |
-| 16 | **Logout que no invalida la sesión en el servidor** | `routes/auth.routes.ts` | AUTH-11 |
-| 17 | **Enumeración de usuarios** en el login | `routes/auth.routes.ts` | AUTH-12 |
-| 18 | **Autorización ausente**: cualquier usuario entra al panel | `routes/admin.routes.ts` | AUTH-14 |
-| 19 | **Escalada de privilegios**: cualquiera se cambia el rol a admin | `routes/admin.routes.ts` | AUTH-15 |
-| 20 | **Inyección de comandos** en "probar conexión" | `routes/admin.routes.ts` | CMD-01/02/03 |
-| 21 | **Exposición de secretos** por `/api/_diagnostico` | `routes/debug.routes.ts` | CFG-03/04 |
-| 22 | **Stack traces al cliente** | `middleware/errores.ts` | VAL-06 |
-| 23 | **Sin cabeceras de seguridad** (helmet, CSP) | `app.ts` | XSS-03 / CFG-01 |
-| 24 | **Base de datos sin contraseña y con el superusuario** | `docker-compose.yml` | SQLI-03/05 |
-
-Los detalle de cada falla, cómo observarlas **sin automatizar** y cómo
-corregirlas están en:
-
-- **[`VULNERABILIDADES.md`](VULNERABILIDADES.md)** — **catálogo completo** con la
-  ubicación exacta (archivo y línea) de las 28 fallas, por qué ocurre cada una,
-  cómo se observa a mano y qué control del checklist cubre.
-- **[`GUIA-PRACTICA.md`](GUIA-PRACTICA.md)** — para los alumnos.
-
-
-Cada falla de la tabla tiene además **un test que la detecta** en
-`npm run test:seguridad`. El mapeo falla → test está en
-[`VULNERABILIDADES.md`](VULNERABILIDADES.md) (columna *Test que la detecta*).
-
----
-
-## 6. Reglas de la práctica
-
-El apunte es explícito: **se observa y se defiende, no se automatiza**.
-
-- Todo se hace **contra la instalación local** (`localhost`). Nunca contra sistemas ajenos.
-- **No se escriben scripts que automatiquen ataques** (ni de fuerza bruta, ni de CSRF).
-  La observación es manual, desde la interfaz.
-- Cada práctica va acompañada de una **reflexión**: ¿qué habría que cambiar en un
-  proyecto real para que esto no pasara?
-
----
-
-## 7. Entregables del alumno
-
-Copiar el link del repositorio en [`Documento de Google Sheet`](https://docs.google.com/spreadsheets/d/1pDqMmQXn5BgECrv8xF_jXD2uE_Iyz9xq38HmnOxnvBU/edit?gid=0#gid=0)
+[Guía de OpenSpec 1.16.1](https://github.com/Fission-AI/OpenSpec/blob/v1.16.1/docs/cli.md).
