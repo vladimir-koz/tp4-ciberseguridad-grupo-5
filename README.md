@@ -41,16 +41,45 @@ docker compose logs app
 
 ## Testing
 
-Sobre una instancia local de prueba con su propia base, ejecutá las baterías del proyecto y el chequeo de tipos:
+Usá Node.js 22.20 o superior dentro de la serie 22, o Node.js 24+, y ejecutá
+`npm ci`. Las suites de integración HTTP y seguridad usan PostgreSQL **16
+nativo**, en loopback, con su propia base y rol. Los unitarios y el proyecto
+reservado para tests de resolvers quedan separados de ese entorno.
+
+Con PostgreSQL activo, ejecutá una vez el script de preparación como
+administrador de esa instancia. El ejemplo usa el rol de sistema `postgres`
+en Linux y el puerto nativo 5432. Si elegiste otro puerto, usá el mismo en
+`psql` y en la URL de prueba.
 
 ```bash
-docker compose exec -T app npm test
-docker compose exec -T app npm run test:seguridad
-docker compose exec -T app npm run check:security
-docker compose exec -T app npm run typecheck
+clave_pruebas=$(openssl rand -hex 24)
+sudo -u postgres env ORIGEN_TEST_DB_PASSWORD="$clave_pruebas" \
+  psql -X -p 5432 -d postgres -f tests/db/preparar.sql &&
+(umask 077; printf 'TEST_DATABASE_URL=postgresql://origen_test_app:%s@127.0.0.1:5432/origen_test\n' "$clave_pruebas" > .env.test)
+unset clave_pruebas
 ```
 
-Los primeros dos comandos ejecutan las pruebas funcionales y de seguridad. El tercero revisa el código y la configuración con el checklist estático. Las suites que usan PostgreSQL escriben datos de prueba, así que deben conectarse al volumen de la instancia de prueba.
+El script reutiliza el esquema de la app y concede solo los permisos de
+datos necesarios. Si los nombres de la base o el rol ya existen, se detiene
+para preservar esos recursos. `.env.test` es local y se puede reemplazar por
+la variable de entorno `TEST_DATABASE_URL`. El banco de pruebas verifica
+el destino, limpia los fixtures por archivo y usa una carpeta temporal de
+uploads. Las suites HTTP que comparten esa base se serializan.
+
+Desde el host, con la base de pruebas activa:
+
+```bash
+npm test
+npm run test:seguridad
+npm run check:security
+npm run typecheck
+```
+
+`npm test` corre los unitarios y las pruebas funcionales. Para ejecutar
+también las regresiones de seguridad en una sola corrida, usá
+`npm run test:todo`. La configuración de Vitest distingue los casos nuevos
+en `tests/unit/`, `tests/resolvers/` y `tests/integration/`. El entorno
+Docker de desarrollo conserva su base y sus credenciales.
 
 ## Desarrollo con OpenSpec
 
