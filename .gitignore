@@ -1,7 +1,12 @@
 node_modules/
 npm-debug.log*
 .env
+.env.*
+!.env.example
 uploads/*
 !uploads/.gitkeep
 .DS_Store
 *.zip
+
+# Configuración local de Codex
+/.codex/config.toml
