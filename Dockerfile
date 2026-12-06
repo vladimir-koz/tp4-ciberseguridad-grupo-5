@@ -10,7 +10,7 @@ LABEL org.opencontainers.image.title="Cafetería Origen" \
 WORKDIR /app
 
 # Dependencias reproducibles, incluidas las herramientas de verificación.
-COPY package.json package-lock.json tsconfig.json ./
+COPY package.json package-lock.json tsconfig.json codegen.ts ./
 RUN npm ci --no-audit --no-fund
 
 # Código de la aplicación (TypeScript: lo ejecuta tsx, sin paso de compilación)
@@ -32,4 +32,4 @@ EXPOSE 3000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
   CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/salud || exit 1
 
-CMD ["node", "--import", "tsx", "src/server.ts"]
+CMD ["node", "--import", "/app/node_modules/tsx/dist/loader.mjs", "/app/src/server.ts"]
