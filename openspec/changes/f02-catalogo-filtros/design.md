@@ -13,7 +13,8 @@ type Query {
 ```
 ## Decisiones
 - Acceso público. Zod: `origen` y `texto` hasta 100 caracteres, `precioMax` entero >= 0, `id` entero positivo canónico hasta 2147483647.
-- `precioMax` usa `calcularPrecio` y filtra antes de paginar. Orden: tipo, variedad, id. Paginación con `leerPaginacion` (S28).
+- `precioMax` y `Producto.precio` (F03) reutilizan el mismo cálculo basado en `calcularPrecio`, sin duplicar la fórmula ni replicarla en SQL.
+- Se filtra por `precioMax` antes de paginar. Orden: tipo, variedad, id. Paginación con `leerPaginacion` (S28).
 - `Producto.ts` adapta la fila (reutilizable por F05/F10). `catalogo.obtener` sigue incluyendo bajas; la query pública las oculta.
 - `variedades` considera solo productos activos. Descripción desde `NOTAS_ORIGEN` (vacía para un origen sin nota).
 - `%`, `_` y `\` de `texto` se escapan antes del ILIKE parametrizado.
