@@ -1,14 +1,32 @@
-import type { ApolloServerOptionsWithTypeDefs, BaseContext } from '@apollo/server';
+import type { ApolloServerOptionsWithTypeDefs, ApolloServerPlugin, BaseContext } from '@apollo/server';
 import { ApolloServerErrorCode, unwrapResolverError } from '@apollo/server/errors';
 import {
   GraphQLError,
   Kind,
+  SchemaMetaFieldDef,
+  TypeMetaFieldDef,
+  getArgumentValues,
+  getNamedType,
+  getNullableType,
+  getVariableValues,
+  isCompositeType,
+  isInterfaceType,
+  isListType,
+  isObjectType,
   type ASTVisitor,
+  type DocumentNode,
+  type FieldNode,
+  type FragmentDefinitionNode,
+  type GraphQLCompositeType,
+  type GraphQLField,
   type GraphQLFormattedError,
+  type GraphQLSchema,
+  type OperationDefinitionNode,
   type SelectionSetNode,
   type ValidationContext,
   type ValidationRule,
 } from 'graphql';
+import { LIMIT_POR_DEFECTO, MENSAJE_PAGINACION, esquemaPaginacion } from './validaciones/paginacion';
 
 // S27 — Profundidad máxima de un documento: el campo raíz es el nivel 1.
 export const PROFUNDIDAD_MAXIMA = 6;
@@ -90,6 +108,148 @@ export const opcionesDeValidacion: OpcionesDeValidacion = {
   validationRules: [limiteDeProfundidad(PROFUNDIDAD_MAXIMA)],
   maxRecursiveSelections: true,
 };
+
+// S28 — Presupuesto de costo estimado por operación.
+export const COSTO_MAXIMO = 5000;
+const MENSAJE_COSTO = 'La consulta supera el costo máximo permitido.';
+
+export interface EntradaCosto {
+  esquema: GraphQLSchema;
+  documento: DocumentNode;
+  operacion: OperationDefinitionNode;
+  variables?: Readonly<Record<string, unknown>>;
+}
+
+type CampoGraphQL = GraphQLField<unknown, unknown>;
+type AlVisitarCampo = (campo: CampoGraphQL, argumentos: Record<string, unknown>) => void;
+
+/** Coacciona las variables de la operación; `undefined` si no son válidas. */
+function coaccionarVariables(
+  esquema: GraphQLSchema,
+  operacion: OperationDefinitionNode,
+  variables: Readonly<Record<string, unknown>> | undefined,
+): Record<string, unknown> | undefined {
+  const resultado = getVariableValues(esquema, operacion.variableDefinitions ?? [], { ...variables });
+  return resultado.errors ? undefined : resultado.coerced;
+}
+
+function definicionDeCampo(
+  esquema: GraphQLSchema,
+  tipo: GraphQLCompositeType,
+  nodo: FieldNode,
+): CampoGraphQL | undefined {
+  const nombre = nodo.name.value;
+  if (tipo === esquema.getQueryType()) {
+    if (nombre === SchemaMetaFieldDef.name) return SchemaMetaFieldDef;
+    if (nombre === TypeMetaFieldDef.name) return TypeMetaFieldDef;
+  }
+  return isObjectType(tipo) || isInterfaceType(tipo) ? tipo.getFields()[nombre] : undefined;
+}
+
+/**
+ * Recorre la operación y devuelve su costo estimado:
+ * costo(campo) = 1 + m × Σ costo(hijos), con m = `limit` efectivo en listas
+ * paginadas, LIMIT_POR_DEFECTO en listas sin `limit` y 1 en el resto.
+ * `__typename` vale 0, los alias suman por separado y los fragments se
+ * expanden; cada fragment nombrado se calcula una vez por petición.
+ */
+function recorrerOperacion(
+  { esquema, documento, operacion }: EntradaCosto,
+  variables: Record<string, unknown>,
+  alVisitarCampo?: AlVisitarCampo,
+): number {
+  const fragments = new Map<string, FragmentDefinitionNode>();
+  for (const definicion of documento.definitions) {
+    if (definicion.kind === Kind.FRAGMENT_DEFINITION) fragments.set(definicion.name.value, definicion);
+  }
+  const memoria = new Map<string, number>();
+
+  function costoDeSeleccion(seleccion: SelectionSetNode, tipo: GraphQLCompositeType): number {
+    let costo = 0;
+    for (const nodo of seleccion.selections) {
+      if (nodo.kind === Kind.FIELD) {
+        costo += costoDeCampo(nodo, tipo);
+      } else if (nodo.kind === Kind.INLINE_FRAGMENT) {
+        const condicion = nodo.typeCondition ? esquema.getType(nodo.typeCondition.name.value) : tipo;
+        if (isCompositeType(condicion)) costo += costoDeSeleccion(nodo.selectionSet, condicion);
+      } else {
+        costo += costoDeFragment(nodo.name.value);
+      }
+    }
+    return costo;
+  }
+
+  function costoDeCampo(nodo: FieldNode, tipo: GraphQLCompositeType): number {
+    if (nodo.name.value === '__typename') return 0;
+    const campo = definicionDeCampo(esquema, tipo, nodo);
+    if (!campo) return 1;
+
+    const argumentos = getArgumentValues(campo, nodo, variables);
+    alVisitarCampo?.(campo, argumentos);
+    let cardinalidad = 1;
+    if (isListType(getNullableType(campo.type))) {
+      cardinalidad = typeof argumentos.limit === 'number' ? argumentos.limit : LIMIT_POR_DEFECTO;
+    }
+    const tipoDelCampo = getNamedType(campo.type);
+    const hijos = nodo.selectionSet && isCompositeType(tipoDelCampo)
+      ? costoDeSeleccion(nodo.selectionSet, tipoDelCampo)
+      : 0;
+    return 1 + cardinalidad * hijos;
+  }
+
+  function costoDeFragment(nombre: string): number {
+    const guardado = memoria.get(nombre);
+    if (guardado !== undefined) return guardado;
+    const fragmento = fragments.get(nombre);
+    const condicion = fragmento && esquema.getType(fragmento.typeCondition.name.value);
+    if (!fragmento || !isCompositeType(condicion)) return 0;
+    memoria.set(nombre, 0); // Corta ciclos; la validación previa ya los rechaza.
+    const costo = costoDeSeleccion(fragmento.selectionSet, condicion);
+    memoria.set(nombre, costo);
+    return costo;
+  }
+
+  const raiz = esquema.getRootType(operacion.operation);
+  return raiz ? costoDeSeleccion(operacion.selectionSet, raiz) : 0;
+}
+
+/** Costo estimado de la operación seleccionada con sus variables y valores por defecto. */
+export function calcularCosto(entrada: EntradaCosto): number {
+  const variables = coaccionarVariables(entrada.esquema, entrada.operacion, entrada.variables) ?? {};
+  return recorrerOperacion(entrada, variables);
+}
+
+function rechazoPrevio(mensaje: string, codigo: string): GraphQLError {
+  return new GraphQLError(mensaje, { extensions: { code: codigo, http: { status: 400 } } });
+}
+
+/**
+ * Antes de ejecutar, valida los rangos de paginación de cada campo y luego el
+ * presupuesto de costo. Si las variables no se pueden coaccionar, no decide:
+ * Apollo responde después `BAD_USER_INPUT` con HTTP 400.
+ */
+export function pluginLimiteDeCosto<TContexto extends BaseContext>(): ApolloServerPlugin<TContexto> {
+  return {
+    async requestDidStart() {
+      return {
+        async didResolveOperation({ schema, document, operation, request }) {
+          if (!operation) return;
+          const variables = coaccionarVariables(schema, operation, request.variables);
+          if (!variables) return;
+
+          const entrada = { esquema: schema, documento: document, operacion: operation };
+          const costo = recorrerOperacion(entrada, variables, (campo, argumentos) => {
+            if (!campo.args.some(({ name }) => name === 'limit' || name === 'offset')) return;
+            if (!esquemaPaginacion.safeParse({ limit: argumentos.limit, offset: argumentos.offset }).success) {
+              throw rechazoPrevio(MENSAJE_PAGINACION, 'BAD_USER_INPUT');
+            }
+          });
+          if (costo > COSTO_MAXIMO) throw rechazoPrevio(MENSAJE_COSTO, 'TOO_MANY_REQUESTS');
+        },
+      };
+    },
+  };
+}
 
 const mensajesDeProtocolo = new Map<string, string>([
   [ApolloServerErrorCode.GRAPHQL_PARSE_FAILED, 'El documento GraphQL tiene errores de sintaxis.'],
