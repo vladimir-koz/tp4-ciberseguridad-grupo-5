@@ -24,13 +24,13 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 
 ## 2. Implementación en verde
 
-- [ ] 2.1 Implementar en `src/graphql/seguridad.ts` `PROFUNDIDAD_MAXIMA` y `limiteDeProfundidad` con la métrica, la memoización por fragment y la defensa contra ciclos del diseño, sin `any`. Verificar que `npx vitest run tests/unit/s27-profundidad.test.ts` pasa completo.
-- [ ] 2.2 Exportar `opcionesDeValidacion` (`validationRules` y `maxRecursiveSelections: true`) y expandirlo en la configuración de `ApolloServer` de `src/app.ts::crearAplicacion`. Verificar que pasan `tests/resolvers/s27-profundidad.test.ts` y `tests/integration/s27-profundidad.test.ts`, sin modificar las pruebas de la fase roja.
+- [x] 2.1 Implementar en `src/graphql/seguridad.ts` `PROFUNDIDAD_MAXIMA` y `limiteDeProfundidad` con la métrica, la memoización por fragment y la defensa contra ciclos del diseño, sin `any`. Verificar que `npx vitest run tests/unit/s27-profundidad.test.ts` pasa completo.
+- [x] 2.2 Exportar `opcionesDeValidacion` (`validationRules` y `maxRecursiveSelections: true`) y expandirlo en la configuración de `ApolloServer` de `src/app.ts::crearAplicacion`. Verificar que pasan `tests/resolvers/s27-profundidad.test.ts` y `tests/integration/s27-profundidad.test.ts`, sin modificar las pruebas de la fase roja.
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run codegen` y confirmar que no hay diferencias en `src/graphql/generated/`. Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales, incluidas las regresiones de F01 y TP4.
-- [ ] 3.2 Ejecutar `openspec validate s27-limite-profundidad --strict` y `git diff --check`, y comparar los tests con el commit RED para confirmar que no se modificaron expectativas.
+- [x] 3.1 Ejecutar `npm run codegen` y confirmar que no hay diferencias en `src/graphql/generated/`. Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales, incluidas las regresiones de F01 y TP4.
+- [x] 3.2 Ejecutar `openspec validate s27-limite-profundidad --strict` y `git diff --check`, y comparar los tests con el commit RED para confirmar que no se modificaron expectativas.
 
 ## Workflow follow-up
 
