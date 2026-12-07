@@ -57,12 +57,42 @@ Vitest salió con código `1`. Pasaron **10 de 14 casos** y fallaron **4**. Las 
 
 ## 2. GREEN
 
-- [ ] 2.1 Cambiar únicamente el límite de `express.json` en `src/graphql/http.ts` a 102400 bytes. Reutilizar `manejarErrorJson` y mantener el orden de la frontera. Ejecutar la suite S32 completa y comprobar los cuatro CA con las expectativas registradas en RED.
+- [x] 2.1 Cambiar únicamente el límite de `express.json` en `src/graphql/http.ts` a 102400 bytes. Reutilizar `manejarErrorJson` y mantener el orden de la frontera. Ejecutar la suite S32 completa y comprobar los cuatro CA con las expectativas registradas en RED.
+
+### Evidencia GREEN del 7 de diciembre de 2026
+
+Base RED `d6ee2df`. En la aplicación solo cambió el valor del límite de `express.json` del router GraphQL, de 1 MiB a 102400 bytes. Se mantuvieron el manejador de errores y el orden de la frontera.
+
+```sh
+npm exec -- vitest run --project http tests/integration/s32-tamano-peticion.test.ts --reporter=verbose
+```
+
+Con Node `v24.14.0`, Vitest `4.1.12` y P04 local en `127.0.0.1:5434`, pasaron **14 de 14 pruebas**.
+
+| Criterio | Resultado GREEN |
+| --- | --- |
+| S32-CA-01 | 5/5. 102399 y 102400 bytes devuelven HTTP 200. Con gzip, 102400 bytes descomprimidos también devuelven 200. Los objetos de 102401 bytes, comprimidos o sin comprimir, reciben HTTP 413 con el error público y cero llamadas a Apollo. |
+| S32-CA-02 | 1/1. Se conservaron la carga REST de 512 KiB, sus rechazos por tamaño, ADMIN y CSRF, y el 413 del parser general. |
+| S32-CA-03 | 3/3. El mismo largo de cadena produce resultados distintos si cambia su tamaño en bytes UTF-8. |
+| S32-CA-04 | 5/5. Método, origen y tipo mantienen 405, 403 y 415. El arreglo dentro del límite devuelve 400 y el excedido devuelve 413 antes de Apollo. |
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Confirmar S32 en los proyectos `http` y `seguridad` y conservar las regresiones de F01/S27/S28/S29 y TP4. Ejecutar `npm run test:smoke:docker` sobre el proyecto aislado para incluir F01-CA-06.
-- [ ] 3.2 Ejecutar `openspec validate s32-limite-tamano-peticion --strict` y `git diff --check`. Verificar el diff de implementación contra la evidencia RED. Preservar los tests de F01 y los parsers, rutas y controles de REST. Registrar los resultados reales.
+- [x] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Confirmar S32 en los proyectos `http` y `seguridad` y conservar las regresiones de F01/S27/S28/S29 y TP4. Ejecutar `npm run test:smoke:docker` sobre el proyecto aislado para incluir F01-CA-06.
+- [x] 3.2 Ejecutar `openspec validate s32-limite-tamano-peticion --strict` y `git diff --check`. Verificar el diff de implementación contra la evidencia RED. Preservar los tests de F01 y los parsers, rutas y controles de REST. Registrar los resultados reales.
+
+### Evidencia de verificación integrada
+
+| Comando o comprobación | Resultado |
+| --- | --- |
+| `npm run typecheck` | Pasó sin errores. |
+| `npm test -- --reporter=verbose` | 110/110 pruebas en 19 archivos. Los 14 casos de S32 pasaron en el proyecto `http`. |
+| `npm run test:seguridad -- --reporter=verbose` | 86/86 pruebas en 12 archivos. Los 14 casos de S32 pasaron en el proyecto `seguridad`. |
+| `npm run check:security` | 37/37 controles críticos cubiertos. Siguen pendientes las recomendaciones `AUTH-13` y `CFG-05`. |
+| `COMPOSE_PROGRESS=plain npm run test:smoke:docker` | F01-CA-06 pasó, 1/1. Compose usó un proyecto y un volumen propios y un puerto efímero en loopback. Retiró los contenedores, la red y el volumen del smoke. Los contenedores preexistentes se conservaron. |
+| `openspec validate s32-limite-tamano-peticion --strict` y `git diff --check` | Pasaron. El diff contra `d6ee2df` conserva las pruebas RED, las demás pruebas y la configuración. |
+
+Antes de iniciar las pruebas, `ss -ltn` confirmó que el puerto 8080 estaba ocupado y `pg_isready -h 127.0.0.1 -p 5434` confirmó la disponibilidad de P04. Las suites locales usaron P04 y puertos efímeros. El smoke usó su propia base Docker.
 
 ## Workflow follow-up
 
