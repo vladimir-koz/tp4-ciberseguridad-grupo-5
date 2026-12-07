@@ -9,10 +9,52 @@ import path from 'path';
  * secreto de sesión estaba escrito a mano en este archivo y cualquiera que
  * clonara el repositorio lo conocía.
  */
-const dbPassword = process.env.DB_PASSWORD;
-if (!dbPassword) {
-  throw new Error('Falta configurar DB_PASSWORD.');
+const nodeEnv = process.env.NODE_ENV || 'development';
+
+function configurarDbDePruebas() {
+  const error = 'TEST_DATABASE_URL debe apuntar a origen_test con origen_test_app, contraseña y puerto en 127.0.0.1.';
+  let url: URL;
+  try {
+    url = new URL(process.env.TEST_DATABASE_URL || '');
+  } catch {
+    throw new Error(error);
+  }
+
+  if (
+    !['postgres:', 'postgresql:'].includes(url.protocol) ||
+    url.hostname !== '127.0.0.1' ||
+    url.pathname !== '/origen_test' ||
+    url.username !== 'origen_test_app' ||
+    !url.port || !url.password || url.search || url.hash
+  ) {
+    throw new Error(error);
+  }
+
+  return {
+    host: url.hostname,
+    port: Number(url.port),
+    database: 'origen_test',
+    user: 'origen_test_app',
+    password: decodeURIComponent(url.password),
+  };
 }
+
+function configurarDbAplicacion() {
+  const dbPassword = process.env.DB_PASSWORD;
+  if (!dbPassword) {
+    throw new Error('Falta configurar DB_PASSWORD.');
+  }
+
+  return {
+    host: process.env.DB_HOST || 'db',
+    port: Number(process.env.DB_PORT || 5432),
+    database: process.env.DB_NAME || 'origen',
+    user: process.env.DB_USER || 'origen_app',
+    password: dbPassword,
+  };
+}
+
+const db = nodeEnv === 'test' ? configurarDbDePruebas() : configurarDbAplicacion();
 
 /**
  * Secreto con el que se firman los tokens anti-CSRF.
@@ -31,15 +73,8 @@ if (secretoSesion.length < SECRETO_LONGITUD_MINIMA) {
 
 export default {
   port: Number(process.env.PORT || 3000),
-  nodeEnv: process.env.NODE_ENV || 'development',
-
-  db: {
-    host: process.env.DB_HOST || 'db',
-    port: Number(process.env.DB_PORT || 5432),
-    database: process.env.DB_NAME || 'origen',
-    user: process.env.DB_USER || 'origen_app',
-    password: dbPassword,
-  },
+  nodeEnv,
+  db,
 
   // Firma del token anti-CSRF: viene del entorno o es aleatorio por arranque.
   sessionSecret: secretoSesion,

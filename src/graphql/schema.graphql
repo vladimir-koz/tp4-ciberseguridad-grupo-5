@@ -1,0 +1,17 @@
+enum Rol {
+  ADMIN
+  BARISTA
+  MOZO
+  CLIENTE
+}
+
+type Usuario {
+  id: ID!
+  usuario: String!
+  rol: Rol!
+  nombre: String
+}
+
+type Query {
+  yo: Usuario
+}
