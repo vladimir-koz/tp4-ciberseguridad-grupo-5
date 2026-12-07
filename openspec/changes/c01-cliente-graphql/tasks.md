@@ -45,12 +45,35 @@ La comprobación previa confirmó que el módulo aún no existía. Vitest ejecut
 
 ## 2. GREEN
 
-- [ ] 2.1 Incorporar `src/public/js/graphql.js` con la única exportación `consultar`, el envío y la normalización definidos en el diseño. Verificar los siete CA con la misma suite del RED. Mantener las pantallas, los clientes REST, el esquema y las dependencias en su configuración vigente.
+- [x] 2.1 Incorporar `src/public/js/graphql.js` con la única exportación `consultar`, el envío y la normalización definidos en el diseño. Verificar los siete CA con la misma suite del RED. Mantener las pantallas, los clientes REST, el esquema y las dependencias en su configuración vigente.
+
+### Evidencia GREEN del 7 de diciembre de 2026
+
+Base de implementación `b44fbccad8c160aaef98b6d7f4444dd371b2baa4`, con el RED ya registrado. Con Node `v24.14.0` y Vitest `4.1.12`, `npm exec -- vitest run --project unitarios tests/unit/c01-cliente-graphql.test.ts --reporter=verbose` terminó con código `0`. Pasaron los siete casos originales, de C01-CA-01 a C01-CA-07.
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Registrar resultados reales y comprobar la selección de los siete CA de C01 en el proyecto `unitarios` y la continuidad de F01, S27, S28, S29, S32 y TP4.
-- [ ] 3.2 Revisar que el montaje de estáticos sirve `/js/graphql.js` desde el mismo origen bajo `script-src 'self'` y `connect-src 'self'`. Comprobar la exportación ESM, la ausencia de código inline o evaluación dinámica y que `index.html`, `admin.html` y sus scripts REST no cambiaron. Ejecutar `openspec validate c01-cliente-graphql --strict` y `git diff --check` y registrar la evidencia.
+- [x] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Registrar resultados reales y comprobar la selección de los siete CA de C01 en el proyecto `unitarios` y la continuidad de F01, S27, S28, S29, S32 y TP4.
+- [x] 3.2 Revisar que el montaje de estáticos sirve `/js/graphql.js` desde el mismo origen bajo `script-src 'self'` y `connect-src 'self'`. Comprobar la exportación ESM, la ausencia de código inline o evaluación dinámica y que `index.html`, `admin.html` y sus scripts REST no cambiaron. Ejecutar `openspec validate c01-cliente-graphql --strict` y `git diff --check` y registrar la evidencia.
+
+### Evidencia integrada del 7 de diciembre de 2026
+
+Antes de las suites HTTP, `ss -ltn` mostró listeners activos en `5050`, `5432`, `5433`, `5434` y `8080`. `pg_isready -h 127.0.0.1 -p 5434` confirmó la disponibilidad de P04 y se comprobó la apertura y el cierre de un puerto efímero en loopback. La consulta de solo lectura de `tests/setup-http.ts` confirmó PostgreSQL `16.15`, la base `origen_test`, el rol restringido `origen_test_app` y la marca de pruebas. Se usaron la base dedicada y puertos HTTP efímeros. Al finalizar, los listeners preexistentes y P04 seguían disponibles.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run typecheck` | Código `0`. |
+| `npm test` | Código `0`. Pasaron 117 pruebas en 20 archivos. |
+| `npm run test:seguridad` | Código `0`. Pasaron 86 pruebas en 12 archivos. |
+| `npm run check:security` | Código `0`. Pasaron 37 de 37 controles críticos. Quedaron dos avisos recomendados del TP4, `AUTH-13` y `CFG-05`. |
+| `npm exec -- vitest list --filesOnly` | Confirmó la selección de C01 en `unitarios` y de F01, S27, S28, S29, S32 y TP4 en los proyectos correspondientes. |
+| `node --check src/public/js/graphql.js` | Código `0`. |
+| `openspec validate c01-cliente-graphql --strict` | Código `0`. Cambio válido. |
+| `git diff --check` | Código `0`. |
+
+La fábrica real de Express, en un puerto efímero de loopback, entregó HTTP 200 para `/index.html`, `/admin.html` y `/js/graphql.js` con `script-src 'self'` y `connect-src 'self'`. El módulo se sirvió como `application/javascript; charset=UTF-8` y su cuerpo coincidió con el archivo local. Las pantallas siguieron cargando sus scripts externos REST. Se verificó que el módulo carece de evaluación dinámica y que Node, mediante `node --input-type=module` y sin el cargador `tsx`, detecta `consultar` como única exportación ESM. Node informó `MODULE_TYPELESS_PACKAGE_JSON` y completó la importación con código `0`.
+
+La comparación con `HEAD` confirmó que las pruebas, pantallas, scripts REST, SDL, dependencias y configuración se conservaron íntegramente.
 
 ## Workflow follow-up
 
