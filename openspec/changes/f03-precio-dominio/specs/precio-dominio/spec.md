@@ -17,3 +17,9 @@ El servidor SHALL exponer en `Producto.precio` el resultado de `calcularPrecio` 
 - **GIVEN** (Dado) un producto cuyo precio tiene centavos
 - **WHEN** (Cuando) se pide `precio`
 - **THEN** (Entonces) responde `INTERNAL_SERVER_ERROR` sin redondear
+
+
+#### Scenario: F03-CA-05 — Mismo cálculo al filtrar y al devolver
+- **GIVEN** (Dado) un producto de 100 gramos a $0,07 por gramo y precio base cero
+- **WHEN** (Cuando) se consulta con `precioMax: 7` y se pide `precio`
+- **THEN** (Entonces) el producto aparece y su precio es `7`
