@@ -9,7 +9,7 @@ export const sdlControlado = /* GraphQL */ `
   type Variedad { nombre: String! descripcion: String! }
   type Producto { id: ID! nombre: String! precio: Int! variedad: Variedad }
   type ItemPedido { producto: Producto! cantidad: Int! subtotal: Int! }
-  type Mesa { id: ID! numero: Int! pedidos: [Pedido!] }
+  type Mesa { id: ID! numero: Int! pedidos(estado: EstadoPedido, limit: Int, offset: Int): [Pedido!] }
   type Pedido {
     id: ID!
     mesa: Mesa
@@ -20,7 +20,7 @@ export const sdlControlado = /* GraphQL */ `
   }
   type Query {
     pedido(id: ID!): Pedido
-    pedidos(estado: EstadoPedido): [Pedido!]!
+    pedidos(estado: EstadoPedido, limit: Int, offset: Int): [Pedido!]!
   }
 `;
 
@@ -142,3 +142,114 @@ export function pedidoDeFixture(): Record<string, unknown> {
   const mesa = { id: '1', numero: 4, pedidos: [{ id: '2', mesa: mesaHoja }] };
   return { id: '1', estado: 'PENDIENTE', items: [], total: 0, creadoEn: '2026-12-06T00:00:00.000Z', mesa };
 }
+
+/*
+ * S28 — Operaciones de costo y paginación sobre el mismo esquema controlado.
+ * Fórmula: costo(campo) = 1 + m × Σ costo(hijos); m = limit efectivo en listas
+ * paginadas, 20 en listas sin limit y 1 en campos que no son listas.
+ */
+
+/** S28-CA-01: casos de costo con su valor calculado a mano. */
+export const casosDeCosto: ReadonlyArray<{
+  caso: string;
+  documento: string;
+  operacion?: string;
+  variables?: Record<string, unknown>;
+  costo: number;
+}> = [
+  { caso: 'lista sin limit', documento: 'query SinLimit { pedidos { id } }', costo: 21 },
+  { caso: 'limit literal', documento: 'query ConLimit { pedidos(limit: 5) { id total } }', costo: 11 },
+  {
+    caso: 'limit por variable con valor por defecto en la definición',
+    documento: 'query PorVariable($n: Int = 7) { pedidos(limit: $n) { id } }',
+    costo: 8,
+  },
+  {
+    caso: 'limit por variable que reemplaza el valor por defecto',
+    documento: 'query PorVariable($n: Int = 7) { pedidos(limit: $n) { id } }',
+    variables: { n: 3 },
+    costo: 4,
+  },
+  {
+    caso: 'limit por variable sin valor por defecto ni valor enviado',
+    documento: 'query SinDefault($n: Int) { pedidos(limit: $n) { id } }',
+    costo: 21,
+  },
+  {
+    caso: 'limit por variable sin valor por defecto con valor enviado',
+    documento: 'query SinDefault($n: Int) { pedidos(limit: $n) { id } }',
+    variables: { n: 10 },
+    costo: 11,
+  },
+  {
+    caso: 'dos alias de la misma lista',
+    documento: 'query DosAlias { a: pedidos(limit: 5) { id } b: pedidos(limit: 5) { id } }',
+    costo: 12,
+  },
+  {
+    caso: 'la misma selección dentro de un fragment',
+    documento: 'query ConFragment { pedidos(limit: 5) { ...Campos } } fragment Campos on Pedido { id total }',
+    costo: 11,
+  },
+  {
+    caso: 'lista anidada paginada dentro de campos que no son listas',
+    documento: 'query Anidada { pedido(id: "1") { mesa { pedidos(limit: 10) { items { cantidad } } } } }',
+    costo: 213,
+  },
+  { caso: '__typename no suma', documento: 'query ConTypename { pedidos(limit: 5) { __typename id } }', costo: 6 },
+  {
+    caso: 'solo cuenta la operación seleccionada (barata)',
+    documento: 'query Barata { pedido(id: "1") { id } } query Cara { pedidos(limit: 50) { id total } }',
+    operacion: 'Barata',
+    costo: 2,
+  },
+  {
+    caso: 'solo cuenta la operación seleccionada (cara)',
+    documento: 'query Barata { pedido(id: "1") { id } } query Cara { pedidos(limit: 50) { id total } }',
+    operacion: 'Cara',
+    costo: 101,
+  },
+];
+
+/** S28-CA-03: costo documentado de la cola de la barra (2 × 1.321). */
+export const COSTO_COLA_DE_LA_BARRA = 2642;
+
+/** S28-CA-03: lectura de 20 pedidos con detalle de F10 con limit explícito. */
+export const pedidosConDetalleF10ConLimit = /* GraphQL */ `
+  query PedidosConDetalle {
+    pedidos(limit: 20) {
+      id estado total creadoEn
+      mesa { numero }
+      items { cantidad subtotal producto { nombre precio variedad { nombre } } }
+    }
+  }
+`;
+
+/** S28-CA-03: costo documentado de la consulta de F10. */
+export const COSTO_PEDIDOS_F10 = 2941;
+
+/** S28-CA-02: profundidad 4, dos alias × (1 + 50 × 52) = 5.202 > 5.000. */
+export const costoExcedido = /* GraphQL */ `
+  query CostoExcedido {
+    a: pedidos(limit: 50) { mesa { pedidos(limit: 50) { id } } }
+    b: pedidos(limit: 50) { mesa { pedidos(limit: 50) { id } } }
+  }
+`;
+
+/** S28-CA-02: la misma operación con limit 20 afuera: 2 × (1 + 20 × 52) = 2.082. */
+export const costoDentroDelPresupuesto = /* GraphQL */ `
+  query CostoDentroDelPresupuesto {
+    a: pedidos(limit: 20) { mesa { pedidos(limit: 50) { id } } }
+    b: pedidos(limit: 20) { mesa { pedidos(limit: 50) { id } } }
+  }
+`;
+
+/** S28-CA-05: limit fuera de rango en una lista anidada; costo 54, dentro del presupuesto. */
+export const limitAnidadoFueraDeRango = /* GraphQL */ `
+  query LimitAnidadoFueraDeRango { pedido(id: "1") { mesa { pedidos(limit: 51) { id } } } }
+`;
+
+/** S28-CA-05: offset enviado por variable. */
+export const offsetPorVariable = /* GraphQL */ `
+  query OffsetPorVariable($desde: Int) { pedidos(offset: $desde) { id } }
+`;
