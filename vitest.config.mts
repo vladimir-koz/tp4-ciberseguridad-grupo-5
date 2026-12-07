@@ -40,7 +40,20 @@ export default defineConfig({
         test: {
           ...opcionesHttp,
           name: 'seguridad',
-          include: ['tests/seguridad*.test.ts'],
+          include: [
+            'tests/seguridad*.test.ts',
+            'tests/integration/s2[5-9]-*.test.ts',
+            'tests/integration/s3[0-2]-*.test.ts',
+          ],
+        },
+      },
+      {
+        test: {
+          name: 'seguridad-graphql',
+          include: [
+            'tests/{unit,resolvers}/s2[5-9]-*.test.ts',
+            'tests/{unit,resolvers}/s3[0-2]-*.test.ts',
+          ],
         },
       },
     ],
