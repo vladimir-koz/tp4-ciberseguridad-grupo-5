@@ -1,3 +1,4 @@
+import { after } from 'node:test';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
 import app from '../src/app';
@@ -13,6 +14,12 @@ export type Agente = ReturnType<typeof request.agent>;
 /** Cuerpo JSON de una petición. */
 type Cuerpo = Record<string, unknown>;
 
+// El pool de PostgreSQL mantiene clientes abiertos: sin cerrarlos, el proceso
+// de test queda esperando y la corrida tarda minutos. Se cierra al terminar.
+after(async () => {
+  await db.pool.end();
+});
+
 /**
  * Helpers compartidos por los tests.
  *
@@ -26,7 +33,7 @@ type Cuerpo = Record<string, unknown>;
  * para no chocar con el límite.
  */
 
-/** Carga los datos iniciales sobre el esquema de pruebas ya provisionado. */
+/** Prepara la base de datos (crea las tablas y carga los datos iniciales). */
 export async function prepararBase(): Promise<void> {
   await inicializarBase();
 }

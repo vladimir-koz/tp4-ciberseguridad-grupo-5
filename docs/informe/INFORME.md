@@ -77,7 +77,7 @@ Los tests funcionales quedaron en verde en todo momento: ninguna corrección se 
 
 ## 3. Las 24 fallas de un vistazo
 
-La numeración es la del PDF de la consigna. La columna VUL es la de [`VULNERABILIDADES.md`](../VULNERABILIDADES.md), que usa otra numeración.
+La numeración es la del PDF de la consigna. La columna VUL es la de `VULNERABILIDADES.md`, que usa otra numeración.
 
 | # | Falla | VUL | Responsable | PR | Archivo principal | Test(s) de seguridad | Controles |
 |---|---|---|---|---|---|---|---|
@@ -320,7 +320,7 @@ La regla tiene que ser "todo dato es texto salvo que se demuestre lo contrario".
 2. Con la sesión de admin abierta, un formulario similar contra `/api/admin/cambiar-contrasena` (`<input name="nueva" value="hackeada">`) cambia la contraseña.
    - En Chrome, las cookies sin `SameSite` se tratan como `Lax`: el envío cruzado sólo funciona en los 2 minutos posteriores al login, o hay que usar Firefox.
 
-> La versión de [`GUIA-PRACTICA.md`](../GUIA-PRACTICA.md) manda `items` como texto JSON. Con un formulario eso no llega como lista y el pedido falla con un error 500. Con `items[0][...]`, Express arma el array y el pedido se crea.
+> La versión de `GUIA-PRACTICA.md` manda `items` como texto JSON. Con un formulario eso no llega como lista y el pedido falla con un error 500. Con `items[0][...]`, Express arma el array y el pedido se crea.
 
 **Por qué ocurre.** La app confiaba en que la petición llegara con la cookie (en pedidos y reseñas, ni siquiera eso), sin comprobar que viniera de su propia interfaz.
 

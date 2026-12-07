@@ -22,7 +22,8 @@ pool.on('error', (err) => {
  *
  * El tipo `T` describe la forma de cada fila: `db.query<Producto>(...)`.
  */
-export async function query<T extends QueryResultRow = QueryResultRow>(
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function query<T extends QueryResultRow = any>(
   text: string,
   params: unknown[] = []
 ): Promise<QueryResult<T>> {

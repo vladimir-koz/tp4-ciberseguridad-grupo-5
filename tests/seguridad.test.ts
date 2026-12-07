@@ -26,7 +26,7 @@
  * =============================================================================
  */
 
-import { test, beforeAll as before, afterAll as after, describe } from 'vitest';
+import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import request from 'supertest';
 import fs from 'fs';
