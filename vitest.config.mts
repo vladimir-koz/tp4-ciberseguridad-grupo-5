@@ -1,4 +1,15 @@
+import { createRequire } from 'node:module';
 import { defineConfig } from 'vitest/config';
+
+// En producción la app corre con `node --import tsx` y tanto el código propio
+// como Apollo cargan la versión CommonJS de graphql. Vitest, en cambio,
+// resolvería `import 'graphql'` a la versión ESM (index.mjs) y quedarían dos
+// clases GraphQLError distintas: Apollo no reconocería los errores propios
+// (instanceof) y los trataría como internos. El alias usa la misma instancia
+// que en producción.
+const resolverComoEnProduccion = {
+  alias: [{ find: /^graphql$/, replacement: createRequire(import.meta.url).resolve('graphql') }],
+};
 
 const opcionesHttp = {
   setupFiles: ['tests/setup-http.ts'],
@@ -12,18 +23,21 @@ export default defineConfig({
   test: {
     projects: [
       {
+        resolve: resolverComoEnProduccion,
         test: {
           name: 'unitarios',
           include: ['tests/unit/**/*.test.ts'],
         },
       },
       {
+        resolve: resolverComoEnProduccion,
         test: {
           name: 'resolvers',
           include: ['tests/resolvers/**/*.test.ts'],
         },
       },
       {
+        resolve: resolverComoEnProduccion,
         test: {
           ...opcionesHttp,
           name: 'http',
@@ -37,6 +51,7 @@ export default defineConfig({
         },
       },
       {
+        resolve: resolverComoEnProduccion,
         test: {
           ...opcionesHttp,
           name: 'seguridad',
@@ -48,6 +63,7 @@ export default defineConfig({
         },
       },
       {
+        resolve: resolverComoEnProduccion,
         test: {
           name: 'seguridad-graphql',
           include: [

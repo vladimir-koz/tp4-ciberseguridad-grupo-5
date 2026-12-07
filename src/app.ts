@@ -8,7 +8,7 @@ import config from './config';
 import type { ContextoGraphQL } from './graphql/contexto';
 import { crearRouterGraphQL } from './graphql/http';
 import { Query } from './graphql/resolvers/Query';
-import { formatError, opcionesDeValidacion } from './graphql/seguridad';
+import { formatError, opcionesDeValidacion, pluginLimiteDeCosto } from './graphql/seguridad';
 import { rutaNoEncontrada, manejadorErrores } from './middleware/errores';
 import { emitirTokenCsrf, verificarCsrf } from './middleware/csrf';
 import authRoutes from './routes/auth.routes';
@@ -124,6 +124,7 @@ export async function crearAplicacion(): Promise<Aplicacion> {
     status400ForVariableCoercionErrors: true,
     formatError,
     ...opcionesDeValidacion,
+    plugins: [pluginLimiteDeCosto<ContextoGraphQL>()],
   });
 
   await apollo.start();

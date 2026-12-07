@@ -15,7 +15,7 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 
 ## 1. Pruebas en rojo
 
-- [ ] 1.1 Confirmar sobre `dev` actualizado que S27 está integrado (regla de profundidad, `opcionesDeValidacion` y selección de suites) y que `zod` está disponible; si no lo está, agregar `zod@4.1.12` fijado coordinando el lockfile con Vladimir. Verificar con `npm ls zod graphql @apollo/server`.
+- [x] 1.1 Confirmar sobre `dev` actualizado que S27 está integrado (regla de profundidad, `opcionesDeValidacion` y selección de suites) y que `zod` está disponible; si no lo está, agregar `zod@4.1.12` fijado coordinando el lockfile con Vladimir. Verificar con `npm ls zod graphql @apollo/server`.
 - [x] 1.2 Extender `tests/fixtures/s27-esquema.ts` con argumentos `estado`, `limit` y `offset` en `Query.pedidos` y `Mesa.pedidos`, y con las operaciones de la barra, F10 y costo excedido del diseño, sin modificar las operaciones de S27. Verificar que `npx vitest run tests/unit/s27-profundidad.test.ts` sigue pasando y que `validate` con `specifiedRules` acepta las operaciones nuevas.
 - [x] 1.3 Escribir `tests/unit/s28-paginacion.test.ts` con S28-CA-04 parametrizado con `test.each` sobre los bordes de la spec, afirmando valores efectivos, código `BAD_USER_INPUT` y ausencia del valor en el mensaje. Ejecutar y registrar el fallo real (módulo `validaciones/paginacion.ts` inexistente).
 - [x] 1.4 Escribir `tests/unit/s28-costo.test.ts` con S28-CA-01 y S28-CA-03 sobre `calcularCosto`, con los valores esperados calculados a mano (incluidos 2.642 de la barra, 2.941 de F10 y la selección por `operationName`). Ejecutar y registrar el fallo real.
@@ -24,15 +24,15 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 
 ## 2. Implementación en verde
 
-- [ ] 2.1 Implementar `src/graphql/validaciones/paginacion.ts` (constantes, `esquemaPaginacion` y `leerPaginacion` con conversión a `BAD_USER_INPUT`), sin `any`. Verificar que `npx vitest run tests/unit/s28-paginacion.test.ts` pasa.
-- [ ] 2.2 Implementar en `src/graphql/seguridad.ts` `COSTO_MAXIMO` y `calcularCosto` con la fórmula, la cardinalidad por `limit` efectivo o 20, `__typename` en 0, alias, fragments memoizados y corte temprano. Verificar que `npx vitest run tests/unit/s28-costo.test.ts` pasa.
-- [ ] 2.3 Implementar `pluginLimiteDeCosto` (coerción de variables, validación de paginación antes del costo, errores con `extensions.http.status` 400) y registrarlo en `src/app.ts::crearAplicacion`. Verificar que pasan `tests/resolvers/s28-costo.test.ts` y `tests/integration/s28-costo.test.ts` sin modificar las pruebas de la fase roja.
-- [ ] 2.4 Si F02 ya está integrado, hacer que el resolver de `productos` use `leerPaginacion` y agregar a la prueba de resolvers de S28 una regresión con `productos(limit: 51)` que responda `BAD_USER_INPUT`. Si F02 no está integrado, dejar esta tarea para la regresión de F02 y registrarlo en el PR.
+- [x] 2.1 Implementar `src/graphql/validaciones/paginacion.ts` (constantes, `esquemaPaginacion` y `leerPaginacion` con conversión a `BAD_USER_INPUT`), sin `any`. Verificar que `npx vitest run tests/unit/s28-paginacion.test.ts` pasa.
+- [x] 2.2 Implementar en `src/graphql/seguridad.ts` `COSTO_MAXIMO` y `calcularCosto` con la fórmula, la cardinalidad por `limit` efectivo o 20, `__typename` en 0, alias, fragments memoizados y corte temprano. Verificar que `npx vitest run tests/unit/s28-costo.test.ts` pasa.
+- [x] 2.3 Implementar `pluginLimiteDeCosto` (coerción de variables, validación de paginación antes del costo, errores con `extensions.http.status` 400) y registrarlo en `src/app.ts::crearAplicacion`. Verificar que pasan `tests/resolvers/s28-costo.test.ts` y `tests/integration/s28-costo.test.ts` sin modificar las pruebas de la fase roja.
+- [x] 2.4 Si F02 ya está integrado, hacer que el resolver de `productos` use `leerPaginacion` y agregar a la prueba de resolvers de S28 una regresión con `productos(limit: 51)` que responda `BAD_USER_INPUT`. Si F02 no está integrado, dejar esta tarea para la regresión de F02 y registrarlo en el PR.
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run codegen` y confirmar que no hay diferencias en `src/graphql/generated/`. Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales, incluidas las regresiones de F01, S27 y TP4.
-- [ ] 3.2 Ejecutar `openspec validate s28-costo-paginacion --strict` y `git diff --check`, y comparar los tests con el commit RED para confirmar que no se modificaron expectativas.
+- [x] 3.1 Ejecutar `npm run codegen` y confirmar que no hay diferencias en `src/graphql/generated/`. Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales, incluidas las regresiones de F01, S27 y TP4.
+- [x] 3.2 Ejecutar `openspec validate s28-costo-paginacion --strict` y `git diff --check`, y comparar los tests con el commit RED para confirmar que no se modificaron expectativas.
 
 ## Workflow follow-up
 
