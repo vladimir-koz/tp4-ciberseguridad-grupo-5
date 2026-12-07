@@ -73,7 +73,7 @@ export function crearRouterGraphQL(apollo: ApolloServer<ContextoGraphQL>): expre
   const router = express.Router();
   router.route('/graphql').all(
     verificarTransporte,
-    express.json({ limit: '1mb' }),
+    express.json({ limit: 102400 }),
     manejarErrorJson,
     verificarDocumento,
     expressMiddleware(apollo, { context: crearContexto }),
