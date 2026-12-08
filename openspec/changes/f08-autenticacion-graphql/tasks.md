@@ -17,12 +17,12 @@ Cada caso automatizado lleva su identificador literal. Las pruebas que aprueben 
 
 ## 1. RED
 
-- [ ] 1.1 Confirmar F01, S26 y S31 integradas y la revisión de F08. Registrar SHA base y comprobar P04, PostgreSQL 16, rol restringido, destino de `.env.test` y disponibilidad de puertos antes de operar. Usar fixtures y cuentas de prueba con presupuestos aislados.
-- [ ] 1.2 Escribir CA-01, CA-02 y CA-05 sobre la fábrica real. Usar sesión REST para comprobar compatibilidad de `yo` y agregar el recorrido login GraphQL, lectura en ambos transportes, logout, replay y segundo logout. Comparar errores con la misma forma de operación y presupuesto disponible. Afirmar atributos y expiración de la cookie sin imprimir su valor.
-- [ ] 1.3 Escribir CA-03, CA-04 y CA-09. Controlar el reloj para 30 minutos y 8 horas, incluida la renovación. Probar regeneración, identidad entre mutaciones seriales e invalidación de sesiones intermedias. Ejecutar por HTTP un login exitoso seguido de otro fallido en la misma mutación y afirmar `data: null`, `UNAUTHENTICATED` en el segundo alias, una única cookie de alta y `yo` válido del primer usuario. Probar revocación después de crear el contexto, repetirla y verificar que una sesión ajena sigue vigente.
-- [ ] 1.4 Escribir CA-06, CA-07 y CA-08. Probar las dos direcciones de alternancia y el quinto fallo real por IP, con éxitos intercalados y uno o más campos omitidos tras un error no anulable. Observar llamadas al autenticador. Confirmar bcrypt con hash de fixture y consulta parametrizada. Probar cadenas vacías, coerción inválida y credenciales con espacios significativos sin transformación. Comprobar que una validación Zod rechazada tras la admisión finaliza la reserva como fallo y un rechazo de coerción no la crea.
-- [ ] 1.5 Escribir CA-10. Verificar método, origen, lote, tamaño y alias sin invocar el adaptador, la autenticación ni los helpers de escritura de sesión. Inyectar un fallo inesperado y afirmar el formato genérico. Antes de login y de logout GraphQL obtener el token CSRF de cada estado. Después de cada transición usar las cookies actualizadas en una mutación REST protegida, afirmar HTTP 403 con `csrf_invalido` y ausencia de escrituras usando el token anterior, y repetir con éxito tras renovar el token.
-- [ ] 1.6 Incluir los archivos F08 en los dos proyectos de seguridad con los patrones acotados del diseño. Listar los archivos descubiertos y confirmar los cuatro previstos. Ejecutar las baterías nuevas, incluida `npm run test:seguridad -- f08-`, y registrar comandos, resultados reales y regresiones por criterio. Cerrar RED antes de tocar código productivo o generar tipos.
+- [x] 1.1 Confirmar F01, S26 y S31 integradas y la revisión de F08. Registrar SHA base y comprobar P04, PostgreSQL 16, rol restringido, destino de `.env.test` y disponibilidad de puertos antes de operar. Usar fixtures y cuentas de prueba con presupuestos aislados.
+- [x] 1.2 Escribir CA-01, CA-02 y CA-05 sobre la fábrica real. Usar sesión REST para comprobar compatibilidad de `yo` y agregar el recorrido login GraphQL, lectura en ambos transportes, logout, replay y segundo logout. Comparar errores con la misma forma de operación y presupuesto disponible. Afirmar atributos y expiración de la cookie sin imprimir su valor.
+- [x] 1.3 Escribir CA-03, CA-04 y CA-09. Controlar el reloj para 30 minutos y 8 horas, incluida la renovación. Probar regeneración, identidad entre mutaciones seriales e invalidación de sesiones intermedias. Ejecutar por HTTP un login exitoso seguido de otro fallido en la misma mutación y afirmar `data: null`, `UNAUTHENTICATED` en el segundo alias, una única cookie de alta y `yo` válido del primer usuario. Probar revocación después de crear el contexto, repetirla y verificar que una sesión ajena sigue vigente.
+- [x] 1.4 Escribir CA-06, CA-07 y CA-08. Probar las dos direcciones de alternancia y el quinto fallo real por IP, con éxitos intercalados y uno o más campos omitidos tras un error no anulable. Observar llamadas al autenticador. Confirmar bcrypt con hash de fixture y consulta parametrizada. Probar cadenas vacías, coerción inválida y credenciales con espacios significativos sin transformación. Comprobar que una validación Zod rechazada tras la admisión finaliza la reserva como fallo y un rechazo de coerción no la crea.
+- [x] 1.5 Escribir CA-10. Verificar método, origen, lote, tamaño y alias sin invocar el adaptador, la autenticación ni los helpers de escritura de sesión. Inyectar un fallo inesperado y afirmar el formato genérico. Antes de login y de logout GraphQL obtener el token CSRF de cada estado. Después de cada transición usar las cookies actualizadas en una mutación REST protegida, afirmar HTTP 403 con `csrf_invalido` y ausencia de escrituras usando el token anterior, y repetir con éxito tras renovar el token.
+- [x] 1.6 Incluir los archivos F08 en los dos proyectos de seguridad con los patrones acotados del diseño. Listar los archivos descubiertos y confirmar los cuatro previstos. Ejecutar las baterías nuevas, incluida `npm run test:seguridad -- f08-`, y registrar comandos, resultados reales y regresiones por criterio. Cerrar RED antes de tocar código productivo o generar tipos.
 
 ```sh
 npm exec -- vitest run --project unitarios --project resolvers --project http \
@@ -31,6 +31,36 @@ npm exec -- vitest run --project unitarios --project resolvers --project http \
 npm exec -- vitest list --filesOnly --project seguridad --project seguridad-graphql f08-
 npm run test:seguridad -- f08-
 ```
+
+### Evidencia RED del 8 de diciembre de 2026
+
+Base `129acde29b364cd6cd73dbb9fe2f557a4ef13405`, rama `feat/f08-implementacion`, Node.js `v24.14.0` y Vitest `4.1.12`. Se verificaron los puertos con `ss -ltn` y `pg_isready -h 127.0.0.1 -p 5434`. El P04 de `.env.test` en `127.0.0.1:5434` confirmó PostgreSQL 16.15, la marca `cafeteria-origen:testing`, la base `origen_test`, el rol restringido `origen_test_app`, sus permisos de solo lectura sobre `mesas`, las diez mesas habilitadas y la fixture `199/99` deshabilitada. Se reutilizó ese P04 con fixtures locales y se aisló el presupuesto por caso. No se ejecutaron migraciones.
+
+Se ejecutaron los tres comandos de la sección RED. Los comandos con pruebas HTTP usaron `env -u TEST_DATABASE_URL` para tomar el destino verificado de `.env.test`. La primera batería agregó `--reporter=verbose`. Vitest descubrió los cuatro archivos nuevos, uno en `seguridad` y tres en `seguridad-graphql`. Tanto la batería de cuatro archivos como `npm run test:seguridad -- f08-` terminaron con código `1`: **27 fallos RED y 5 regresiones aprobadas de 32 casos**.
+
+| Criterio | Resultado observado |
+| --- | --- |
+| F08-CA-01 | **2 RED.** La fábrica devuelve HTTP 400 para el login y para el cierre anónimo por ausencia de ambos campos en el SDL. **Regresión compartida con CA-10:** una cookie emitida por REST sigue autenticando `yo` con el DTO público. |
+| F08-CA-02 | **2 RED.** Usuario inexistente y contraseña incorrecta se rechazan antes de autenticar, aun con sesión previa. Todavía no se llega a `UNAUTHENTICATED`. |
+| F08-CA-03 | **1 RED.** La regeneración cruzada de REST a GraphQL se detiene en la validación de `login`. **2 regresiones aprobadas:** la sesión vence a los 30 minutos de inactividad, una sesión independiente se conserva y la renovación respeta el límite absoluto de 8 horas. |
+| F08-CA-04 | **6 RED.** El contexto existente conserva su instantánea anónima tras crear sesión y el cierre no encuentra el nuevo ID porque relee la cookie original. Las dos secuencias controladas se detienen por falta de resolvers. Las tres secuencias HTTP, incluido login exitoso seguido de login fallido, se rechazan al validar. La identidad serial y la única actualización final de `sid` quedan sin verificarse contra la implementación. |
+| F08-CA-05 | **2 RED.** El login devuelve HTTP 400 antes de emitir cookie tanto en desarrollo como con la configuración de producción sobre P04. |
+| F08-CA-06 | **2 RED.** Ambas direcciones de alternancia quedan sin completar porque la operación GraphQL no ejecuta el resolver ni llega al adaptador S26. |
+| F08-CA-07 | **1 RED.** El login devuelve HTTP 400 antes de autenticar la fixture bcrypt. Las regresiones REST de autenticación pasaron. |
+| F08-CA-08 | **6 RED.** Cinco unitarios esperan el esquema Zod de login, todavía ausente. El caso HTTP devuelve `GRAPHQL_VALIDATION_FAILED` por el campo inexistente antes de la coerción de variables o de que el resolver pueda reservar y validar. |
+| F08-CA-09 | **2 RED.** Falta la operación interna `revocarSesionesDeUsuario`. |
+| F08-CA-10 | **3 RED.** La operación de logout con seis alias devuelve `GRAPHQL_VALIDATION_FAILED` antes del guard de S26. La inyección de un fallo de autenticación y la rotación CSRF con GraphQL quedan bloqueadas por el SDL. **3 regresiones aprobadas**, una compartida con CA-01: se comprobó la identidad de la sesión REST, el rechazo de método, origen, lotes y tamaño sin efectos, y la rotación de tokens previa y posterior a login y logout REST. Los tokens anteriores dieron 403 sin escritura y los renovados permitieron crear el pedido de prueba. |
+
+Se ejecutaron además las siguientes regresiones existentes. Las primeras aprobaron **20 de 20** y las segundas **29 de 29**, ambas con código `0`.
+
+```sh
+env -u TEST_DATABASE_URL npm exec -- vitest run --project http \
+  tests/auth.test.ts tests/integration/f01-endpoint.test.ts
+env -u TEST_DATABASE_URL npm exec -- vitest run --project seguridad \
+  tests/seguridad-login.test.ts tests/seguridad-fuerza-bruta.test.ts tests/seguridad.test.ts
+```
+
+Pasaron `npm run typecheck`, `openspec validate --all --strict` y `git diff --check`. En `vitest.config.mts` solo se agregaron los dos patrones aprobados para descubrimiento. Las pruebas nuevas toman `esquemaLogin` en `src/graphql/validaciones/login.ts` como punto de verificación unitario y usan resolvers reales en el esquema de observación cuando estén disponibles. El SDL, los tipos generados, el código productivo y las pruebas anteriores conservan su contenido.
 
 ## 2. GREEN
 
