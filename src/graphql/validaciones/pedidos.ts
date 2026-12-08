@@ -1,3 +1,4 @@
+import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 
 const idMaximo = 2_147_483_647;
@@ -14,3 +15,15 @@ export const esquemaNuevoPedido = z.strictObject({
 });
 
 export type AltaPedidoValidada = z.output<typeof esquemaNuevoPedido>;
+
+/** F05 — ID de pedido: entero positivo de PostgreSQL, en decimal sin signo ni ceros a la izquierda. */
+export const esquemaIdPedido = z.string().regex(/^[1-9]\d{0,9}$/)
+  .transform(Number).pipe(z.number().int().max(idMaximo));
+
+export function leerIdPedido(id: string): number {
+  const resultado = esquemaIdPedido.safeParse(id);
+  if (!resultado.success) {
+    throw new GraphQLError('El identificador de pedido no es válido.', { extensions: { code: 'BAD_USER_INPUT' } });
+  }
+  return resultado.data;
+}

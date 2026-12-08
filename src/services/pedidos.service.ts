@@ -29,6 +29,15 @@ const MAX_ID = 2147483647;
 
 export class ErrorValidacionPedido extends Error {}
 
+/** F05 — Cabecera de un pedido para el seguimiento; los ítems y la mesa se leen por campo. */
+export async function obtener(id: number): Promise<PedidoCabecera | null> {
+  const { rows } = await db.query<PedidoCabecera>(
+    'SELECT id, mesa_id, estado, total, creado_en FROM pedidos WHERE id = $1',
+    [id],
+  );
+  return rows[0] ?? null;
+}
+
 export async function listarItems(pedidoId: Id): Promise<PedidoItemPersistido[]> {
   const { rows } = await db.query<PedidoItemPersistido>(
     `SELECT id, pedido_id, producto_id, cantidad, precio_unitario
