@@ -123,11 +123,17 @@ Los mensajes de dominio distinguen cantidades, referencias e importes con texto 
 
 F04 define el contrato de cabecera para que F05 y F06 puedan devolver los mismos tipos, y prepara únicamente los adaptadores y auxiliares que usa el alta. F05 implementa su raíz de lectura, F06 sus filtros y sus transiciones, S30 sus campos protegidos y F10 los loaders.
 
+Las lecturas históricas de F05 y F06 deben reutilizar la proyección compartida y su conversión exacta de importes. `ItemPedido.subtotal` se obtiene del `precio_unitario` persistido por la cantidad, con aritmética decimal o entera exacta. `Pedido.total` se obtiene de la cabecera original. El precio vigente del catálogo se conserva como selección independiente de `Producto`. La salida mantiene el orden de ítems por ID y excluye el contacto.
+
+El campo `Pedido.mesa` distingue una FK resuelta, un retiro confirmado y una referencia histórica sin resolver. Para un retiro confirmado, F05 mantiene `mesa: null` sin error. Al pedir el campo de un histórico sin resolver, el resolver compartido devuelve el error interno previsto y aplica la nulabilidad del SDL. F06 conserva el filtro por `mesa_id` y no atribuye ese histórico a una mesa por su texto. Se mantienen el mapa reversible de estados, las transiciones y el orden de cola de F06.
+
 ## Migration Plan
 
 ### Relevamiento previo y criterios de bloqueo
 
-Ejecutar un relevamiento de solo lectura sobre cada destino autorizado. Entregar conteos por categoría y, si hace falta revisar filas, referencias internas restringidas al responsable. Excluir contacto, textos de mesa crudos e importes individuales de los registros compartidos. La revisión de artefactos confirma que el esquema admite valores incompatibles. La existencia de filas afectadas se determina con este relevamiento.
+El destino autorizado para verificar el relevamiento y la migración es una instancia PostgreSQL descartable y aislada, con fixtures representativas del TP4 poblado. Verificar el destino antes de usarlo y ejecutar las consultas de diagnóstico en modo de solo lectura. Ejecutar el DDL de prueba con el rol de preparación de esa instancia y verificar los permisos con el rol operativo restringido. Esta autorización se limita a esa instancia. La evidencia previa de P04 vacío describe solo esa ejecución y la verificación de las fixtures pobladas sigue pendiente.
+
+El diagnóstico informa el total de pedidos e ítems y conteos agregados, incluidos los ceros, para cada categoría de la tabla. Indica cuáles bloquean el refuerzo de fecha y cuáles afectan la compatibilidad de las lecturas. Excluye datos personales, identificadores de pedido, textos de mesa crudos e importes individuales. Los subtotales se clasifican por ítem y las cabeceras por pedido.
 
 | Comprobación | Condición que impide cumplir el contrato |
 | --- | --- |
@@ -138,11 +144,32 @@ Ejecutar un relevamiento de solo lectura sobre cada destino autorizado. Entregar
 
 Las incompatibilidades monetarias, de estado o de mesa se registran como bloqueos para declarar la compatibilidad histórica y habilitar las lecturas afectadas de F05/F06. La migración aditiva puede preservar esas filas con su FK nula cuando corresponda y con los `NUMERIC`, fechas y estados originales. Si se llega a resolver un valor incompatible, usar el error interno genérico y la nulabilidad declarada. Coordinar la convivencia antes de habilitar esas lecturas, porque un escritor REST todavía puede admitir importes o textos que el contrato GraphQL no representa. F04 conserva el comportamiento de esos endpoints.
 
+### Inventario académico y backfill
+
+El inventario académico tiene diez mesas habilitadas. Las asignaciones iniciales son explícitas y el ID permanece estable aunque cambie el número visible.
+
+| Número visible | ID |
+| --- | --- |
+| 1 | 101 |
+| 2 | 102 |
+| 3 | 103 |
+| 4 | 104 |
+| 5 | 105 |
+| 6 | 106 |
+| 7 | 107 |
+| 8 | 108 |
+| 9 | 109 |
+| 10 | 110 |
+
+El backfill compara el texto original con la representación decimal canónica del número visible y asigna la FK solo ante una coincidencia exacta. El texto `"4"` se asocia al ID `104` y conserva su valor original. `"04"`, `" 4 "` y los textos libres permanecen sin FK y pendientes. Un texto nulo sin evidencia de retiro se conserva como ausencia de dato. Solo se confirma un retiro histórico si existe evidencia comprobable aprobada.
+
+Las fixtures deben incluir la mesa habilitada `104` con número visible `4` y otra mesa deshabilitada con ID fuera del inventario, por ejemplo `199`. El ID `105` es el de la mesa habilitada número 5. En el RED, `105` es un valor sintético que solo se usa cuando falta la tabla `mesas`. Cuando existe la tabla, la prueba obtiene el ID de la fila deshabilitada y el de la mesa 4 por sus datos, de modo que el inventario es compatible con las expectativas vigentes. La fixture de migración usa `"4"`, `"04"` y `NULL` para comprobar la asociación y la preservación del legado.
+
 ### Aplicación y permisos
 
 1. Mantener una migración SQL versionada para volúmenes existentes y un esquema inicial equivalente. Usar una ejecución explícita por el propietario o un rol acotado de migración con DDL sobre las tablas y el esquema afectados, permisos para el backfill y autoridad para otorgar los grants requeridos. Repetir dentro de la transacción la comprobación que permite el refuerzo de fecha, sin permitir escrituras concurrentes que la invaliden. Registrar la versión solo después de confirmar la migración.
 2. Crear `mesas` con PK entera estable, número visible único y condición de habilitación. Agregar `pedidos.mesa_id` anulable, FK a `mesas.id` e índice. Registrar los retiros nuevos con una marca interna `retiro_confirmado` (por defecto falsa en históricos). Una marca falsa con FK nula indica que el retiro no está confirmado. Mantener las columnas originales y la baja lógica de productos y mesas referenciados.
-3. Sembrar el inventario aprobado. Asociar solo textos con una correspondencia inequívoca, conservando el texto original incluso para las coincidencias. Por ejemplo, `"4"` coincide con la etiqueta canónica de la mesa 4 inventariada. `"04"`, `" 4 "`, valores libres y textos sin coincidencia permanecen pendientes salvo equivalencia aprobada. Una fila antigua con FK nula y texto nulo queda como sin dato. Completar la marca de retiro en un histórico solo con una fuente comprobable y aprobada, sin cambiar las columnas originales.
+3. Sembrar el inventario académico y aplicar el backfill por coincidencia textual canónica. La mesa deshabilitada de las fixtures solo se incorpora en el destino descartable de pruebas.
 4. Guardar FK y etiqueta visible en las altas GraphQL para mesa, y FK y texto nulos con la marca de retiro en altas para retiro. Mantener el texto del alta REST y completar la FK únicamente para coincidencias inequívocas. Los datos históricos no se reescriben para cumplir el SDL.
 5. El rol operativo `origen_app` y su equivalente P04 tienen `SELECT` sobre `mesas` y conservan sus permisos DML previos en pedidos e ítems y el uso de sus secuencias. Carecen de permisos de DDL y de escritura sobre mesas. La prueba de migración usa un rol de preparación separado para una base o esquema de pruebas descartable y verificado. La aplicación, el setup HTTP y los fixtures habituales de P04 conservan el rol restringido. Para revertir una versión de aplicación durante la transición, conservar el esquema aditivo y los pedidos confirmados.
 
@@ -154,4 +181,4 @@ Las incompatibilidades monetarias, de estado o de mesa se registran como bloqueo
 
 ## Dependencias y acuerdos operativos
 
-Confirmar la integración de F02/F03 y verificar que la referencia a `Producto` y la obtención exacta del precio resultan compatibles con su contrato aprobado. Aprobar inventario de mesas, sus IDs estables y equivalencias de backfill, y acordar con Conrado el tratamiento de cualquier incompatibilidad que revele el relevamiento. F04 mantiene las especificaciones integradas de F05/F06. La salida de diagnóstico no sustituye sus decisiones de lectura, cola ni transiciones.
+F02 y F03 están integradas. F04 reutiliza `Producto` y `precioEnCentavos` para el precio vigente de venta. El inventario académico, los IDs y las reglas de backfill acordados se documentan arriba. Si el relevamiento con fixtures revela incompatibilidades, registrar su efecto sobre los contratos de F05/F06 y coordinarlo con sus responsables antes de declarar compatibles las lecturas afectadas.
