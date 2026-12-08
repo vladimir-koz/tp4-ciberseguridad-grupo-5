@@ -46,4 +46,31 @@ La corrida definitiva de Vitest salió con código `1`, con 4 fallos de aserció
 | F02-CA-04 · Búsqueda literal en GraphQL | Regresión aprobada. `Texto A_` devolvió solo el nombre literal. | GraphQL conserva el escape de comodines requerido. |
 | F02-CA-05 y S28 · Página sin `precioMax` | RED. GraphQL devolvió el producto correcto, pero PostgreSQL retornó 2 filas para `limit: 1`, `offset: 1`. | El resolver recorta la lista en memoria después de que PostgreSQL entrega todas las coincidencias. |
 
-Las correcciones y el GREEN de estas regresiones quedan pendientes.
+Al cierre del RED quedaron pendientes las correcciones y su verificación en GREEN.
+
+## GREEN de las regresiones del 8 de diciembre de 2026
+
+El worktree `tp4-f02-regresiones` de `feat/catalogo-graphql` estaba limpio y tenía el RED registrado en `16d8b341116500967d9222b5b1ff5ae65b33ef5f`. Todas las pruebas de ese commit, incluidas las siete regresiones y los seis casos originales, conservaron su contenido.
+
+- `src/catalogo.ts` incorpora `precioEnCentavos`. Convierte los coeficientes decimales a enteros desde su representación textual, verifica el rango seguro de los coeficientes, gramos, costo y suma, y usa `calcularPrecio` con los coeficientes en centavos. Un importe incompatible se rechaza antes de devolver un valor aproximado.
+- `src/services/catalogo.service.ts` y `src/graphql/resolvers/Query.ts` usan el precio exacto para comparar con `precioMax` en centavos antes de seleccionar la página. Preservan el orden por tipo, variedad e ID. REST conserva sus comodines y variedades históricas. GraphQL mantiene la búsqueda literal y las variedades de productos activos.
+- `src/db.ts` agrega `LIMIT` y `OFFSET` como parámetros en la lectura GraphQL sin `precioMax`. El adaptador enlaza la página por separado, preservando la lista de filtros en la interfaz del servicio. Se verificaron los enlaces de una página explícita y de los valores predeterminados `20/0` con un espía del cliente `pg`.
+- `openspec/specs/catalogo-graphql/spec.md` incorpora el propósito de la especificación consolidada. Los requisitos y escenarios mantienen su texto aprobado.
+
+Antes de las pruebas HTTP se confirmó el destino P04 con `.env.test`, PostgreSQL `16.15`, la base `origen_test`, su marca y el rol restringido `origen_test_app` en `127.0.0.1:5434`. Las suites usaron puertos efímeros. También se comprobaron los 20 precios del catálogo TP4 y 10 casos de precisión y rango, incluidos el máximo entero seguro y el desbordamiento de un cálculo intermedio.
+
+En la primera iteración, las siete pruebas de integración pasaron, pero F02-CA-02 y F02-CA-04 detectaron que se habían agregado los valores de paginación a la lista de parámetros de filtro. `check:security` también confundió una llamada de expresión regular con ejecución de comandos. La implementación final movió el enlace de página al adaptador PostgreSQL y usó `String.match` para validar el decimal. Las pruebas y los controles de seguridad conservaron sus expectativas.
+
+| Comando sobre el GREEN final | Resultado |
+| --- | --- |
+| `npm exec -- vitest run --project http tests/integration/f02-regresiones-catalogo.test.ts --reporter=verbose` | Código `0`, 7 aprobadas y 0 fallidas. |
+| `npm exec -- vitest run --project resolvers tests/resolvers/f02-catalogo.test.ts --reporter=verbose` | Código `0`, 6 aprobadas y 0 fallidas. |
+| `npm run codegen` | Código `0`. El archivo generado coincide byte por byte con el versionado. |
+| `npm run typecheck` | Código `0`. |
+| `npm test` | Código `0`, 130 aprobadas y 0 fallidas en 22 archivos. |
+| `npm run test:seguridad` | Código `0`, 86 aprobadas y 0 fallidas en 12 archivos. |
+| `npm run check:security` | Código `0`, 37 de 37 controles críticos. Quedaron los dos avisos recomendados previos `AUTH-13` y `CFG-05`. |
+| `openspec validate --all --strict` | Código `0`, 10 elementos aprobados y 0 fallidos. |
+| `git diff --check` | Código `0`. |
+
+`Producto.precio` y su conversión a pesos enteros corresponden a F03. `precioEnCentavos` queda disponible para esa integración. Las consultas con `precioMax` siguen leyendo los candidatos que cumplen los demás filtros para evaluar el precio en el dominio antes de paginar.

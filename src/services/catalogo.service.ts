@@ -1,5 +1,5 @@
 import * as db from '../db';
-import { calcularPrecio } from '../catalogo';
+import { calcularPrecio, precioEnCentavos } from '../catalogo';
 import type { DatosProducto, Producto, ProductoConPrecio } from '../tipos';
 
 /** Filtros del menú, tal como llegan en la query string. */
@@ -31,8 +31,7 @@ type Id = number | string;
  * -----------------------------------------------------------------------------
  */
 
-/** Lista productos aplicando los filtros del menú. */
-export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoConPrecio[]> {
+async function listarActivos(filtros: FiltrosCatalogo, pagina?: db.PaginaConsulta): Promise<Producto[]> {
   const { tipo, variedad, q } = filtros;
 
   const condiciones = ['activo = true'];
@@ -51,23 +50,47 @@ export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoCon
   if (q) {
     // El texto buscado viaja como valor; en el SQL sólo va el marcador
     // posicional, que se reutiliza para las dos columnas.
-        // Los comodines de LIKE se escapan para buscarlos como texto.
-    valores.push(`%${q.replace(/[\\%_]/g, '\\$&')}%`);
+    valores.push(`%${q}%`);
     condiciones.push(`(nombre ILIKE $${valores.length} OR descripcion ILIKE $${valores.length})`);
   }
 
   const sql = `SELECT * FROM productos WHERE ${condiciones.join(' AND ')} ORDER BY tipo, variedad NULLS FIRST, id`;
+  const { rows } = await db.query<Producto>(sql, valores, pagina);
+  return rows;
+}
 
-  const { rows } = await db.query<Producto>(sql, valores);
+function conPrecio(producto: Producto): ProductoConPrecio {
+  return { ...producto, precio: calcularPrecio(producto) };
+}
 
-  return rows.map((p) => ({ ...p, precio: calcularPrecio(p) }));
+/** Lista productos REST con los filtros del menú, incluidos los comodines de búsqueda. */
+export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoConPrecio[]> {
+  return (await listarActivos(filtros)).map(conPrecio);
+}
+
+/** Lista productos GraphQL con búsqueda literal y la página efectiva de S28. */
+export async function listarParaGraphQL(
+  filtros: FiltrosCatalogo,
+  pagina: db.PaginaConsulta,
+  precioMax?: number | null,
+): Promise<ProductoConPrecio[]> {
+  const filtrosLiterales = { ...filtros, q: filtros.q?.replace(/[\\%_]/g, '\\$&') };
+  if (precioMax == null) return (await listarActivos(filtrosLiterales, pagina)).map(conPrecio);
+
+  // precioMax es un Int de GraphQL en pesos. Su rango también cabe en centavos.
+  const maximoCentavos = precioMax * 100;
+  const { offset, limit } = pagina;
+  const productos = await listarActivos(filtrosLiterales);
+  return productos.filter((producto) => precioEnCentavos(producto) <= maximoCentavos)
+    .slice(offset, offset + limit)
+    .map(conPrecio);
 }
 
 /** Obtiene un producto por id. */
 export async function obtener(id: Id): Promise<ProductoConPrecio | null> {
   const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = $1', [id]);
   if (!rows[0]) return null;
-  return { ...rows[0], precio: calcularPrecio(rows[0]) };
+  return conPrecio(rows[0]);
 }
 
 /** Crea un producto nuevo. */
@@ -124,8 +147,12 @@ export async function eliminar(id: Id): Promise<Producto | null> {
 }
 
 /** Lista las variedades disponibles en el catálogo. */
-export async function variedades(): Promise<string[]> {
+export async function variedades({ soloActivos = false } = {}): Promise<string[]> {
   const { rows } = await db.query<{ variedad: string }>(
-    "SELECT DISTINCT variedad FROM productos WHERE variedad IS NOT NULL AND activo = true ORDER BY variedad"  );
+    `SELECT DISTINCT variedad FROM productos
+     WHERE variedad IS NOT NULL AND (NOT $1::boolean OR activo = true)
+     ORDER BY variedad`,
+    [soloActivos],
+  );
   return rows.map((r) => r.variedad);
 }

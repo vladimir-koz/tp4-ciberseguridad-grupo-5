@@ -14,23 +14,20 @@ const roles: Record<RolSesion, Rol> = {
 
 export const Query: QueryResolvers = {
   async productos(_raiz, argumentos) {
-    const { limit, offset } = leerPaginacion(argumentos);
+    const pagina = leerPaginacion(argumentos);
     const { tipo, origen, texto, precioMax } = leerFiltro(argumentos.filtro);
-    const todos = await catalogo.listar({
+    return catalogo.listarParaGraphQL({
       tipo: tipo ? tiposDeBase[tipo] : undefined,
       variedad: origen ?? undefined,
       q: texto ?? undefined,
-    });
-    // El precio lo define el dominio: se filtra antes de cortar la página.
-    const filtrados = precioMax == null ? todos : todos.filter((p) => p.precio <= precioMax);
-    return filtrados.slice(offset, offset + limit);
+    }, pagina, precioMax);
   },
   async producto(_raiz, { id }) {
     const producto = await catalogo.obtener(leerId(id));
     return producto?.activo ? producto : null;
   },
   async variedades() {
-    return (await catalogo.variedades()).map(aVariedad);
+    return (await catalogo.variedades({ soloActivos: true })).map(aVariedad);
   },
   yo(_raiz, _argumentos, { usuario }) {
     if (!usuario) return null;

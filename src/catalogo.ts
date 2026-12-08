@@ -93,19 +93,44 @@ function construirCatalogo(): DatosProducto[] {
   return productos;
 }
 
+type CoeficientesPrecio = Pick<DatosProducto, 'gramos' | 'precio_por_gramo' | 'precio_base'>;
+
 /**
  * Calcula el precio final de un producto.
  * Regla: costo del café (gramos x precio por gramo) + precio base.
  */
-export function calcularPrecio(producto: {
-  gramos: number | null;
-  precio_por_gramo: Numerico;
-  precio_base: Numerico;
-}): number {
+export function calcularPrecio(producto: CoeficientesPrecio): number {
   const gramos = Number(producto.gramos || 0);
   const precioPorGramo = Number(producto.precio_por_gramo || 0);
   const precioBase = Number(producto.precio_base || 0);
   return gramos * precioPorGramo + precioBase;
+}
+
+function aCentavos(importe: Numerico): number {
+  const decimal = String(importe).match(/^(-?)(\d+)(?:\.(\d{1,2}))?$/);
+  if (!decimal) throw new RangeError('El coeficiente de precio debe tener hasta dos decimales.');
+
+  const [, signo, pesos, fraccion = ''] = decimal;
+  const centavos = Number(`${signo}${pesos}${fraccion.padEnd(2, '0')}`);
+  if (!Number.isSafeInteger(centavos)) {
+    throw new RangeError('El coeficiente de precio excede el rango entero seguro.');
+  }
+  return centavos;
+}
+
+/** Calcula el precio en centavos exactos a partir de coeficientes expresados en pesos. */
+export function precioEnCentavos(producto: CoeficientesPrecio): number {
+  const gramos = producto.gramos ?? 0;
+  const precioPorGramo = aCentavos(producto.precio_por_gramo);
+  const precioBase = aCentavos(producto.precio_base);
+  // La multiplicación también debe ser exacta aunque el precio base compense parte del costo.
+  if (!Number.isSafeInteger(gramos) || !Number.isSafeInteger(gramos * precioPorGramo)) {
+    throw new RangeError('El costo del café excede el rango entero seguro.');
+  }
+
+  const precio = calcularPrecio({ gramos, precio_por_gramo: precioPorGramo, precio_base: precioBase });
+  if (!Number.isSafeInteger(precio)) throw new RangeError('El precio excede el rango entero seguro.');
+  return precio;
 }
 
 export const CATALOGO = construirCatalogo();

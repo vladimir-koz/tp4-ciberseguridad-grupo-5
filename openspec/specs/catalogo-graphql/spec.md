@@ -1,7 +1,7 @@
 # catalogo-graphql Specification
 
 ## Purpose
-TBD - created by archiving change f02-catalogo-filtros. Update Purpose after archive.
+Exponer el catálogo público de Cafetería Origen por GraphQL. Permitir consultar productos activos y sus variedades, combinar filtros de catálogo y recorrer los resultados en páginas de orden estable.
 
 ## Requirements
 
