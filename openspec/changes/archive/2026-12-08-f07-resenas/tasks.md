@@ -184,3 +184,17 @@ Tras la ejecución manual del script F06 se verificó en lectura `127.0.0.1:5434
 | `git diff --check`, `git diff --cached --check`, `git diff --check HEAD` y `git diff --check origin/dev` | Correctos. 19 archivos con diferencias respecto a `origin/dev`. |
 
 Las suites terminaron con cero fallos y cero omisiones. La comparación con ambos padres confirmó que se conservaron las pruebas y que las diferencias de producción respecto a `origin/dev` corresponden a F07. El merge sigue abierto para revisión y commit manual.
+
+## Última integración con dev — 2026-12-08
+
+El merge local `dd0fbb4` incorporó `origin/dev` en `5388fe8`. Los resultados de esta sección corresponden a la verificación manual informada para esa integración.
+
+| Verificación | Resultado |
+| --- | --- |
+| `npm test` | 423 pruebas aprobadas en 61 archivos. |
+| `npm run test:seguridad` | 258 pruebas aprobadas en 32 archivos. |
+| `npm run check:security` | 37 controles críticos aprobados. |
+| `openspec validate --all --strict` | 14 elementos válidos. |
+| `npm run typecheck` | Aprobado. |
+
+F07 reutiliza la implementación definitiva de `exigirRol` de F06 y S30 en `src/graphql/autorizacion.ts`. `crearResena` y `eliminarResena` llaman al guarda compartido, que lee la identidad vigente de `contexto.usuario`.
