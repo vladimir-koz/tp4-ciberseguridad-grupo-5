@@ -22,7 +22,7 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 ## 2. Implementación en verde
 
 - [ ] 2.1 Implementar `soloPersonal` y `ROLES_PERSONAL` en `src/graphql/autorizacion.ts`, sin `any`. Verificar que pasa `tests/unit/s30-autorizacion-campo.test.ts`.
-- [ ] 2.2 Agregar `Mesa.pedidos` y `Pedido.cliente` (anulables) al SDL, regenerar con `npm run codegen` e implementar los resolvers explícitos envueltos con `soloPersonal`, reutilizando `listar` de F06 y `leerPaginacion` de S28. Verificar que pasan las pruebas de resolvers e integración sin modificar las de la fase roja.
+- [ ] 2.2 Agregar la columna `cliente` a `obtener`, `listarParaPersonal`, `cambiarEstadoAtomico` y al `RETURNING` de `crearPedido`, con `cliente` opcional en `PedidoCabecera`. Agregar `Mesa.pedidos` y `Pedido.cliente` (anulables) al SDL, regenerar con `npm run codegen` e implementar los resolvers explícitos envueltos con `soloPersonal`, reutilizando `listar` de F06 y `leerPaginacion` de S28. Verificar que pasan las pruebas de resolvers e integración sin modificar las de la fase roja.
 
 ## 3. Verificación integrada
 
