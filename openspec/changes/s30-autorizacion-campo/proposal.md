@@ -20,7 +20,9 @@ La falla 30 de la consigna describe cómo una consulta pública llega a datos pr
 
 ### Modified Capabilities
 
-Ninguna. `limites-consultas-graphql` se aplica sin cambios; S30 solo suma pruebas de regresión sobre la relación real.
+- `creacion-pedidos`: la proyección compartida de F04 aclara que la salida pública omite el contacto aunque exista `Pedido.cliente`, porque ese campo solo se resuelve para el personal. F04-CA-13 deja de exigir que el campo no exista en el SDL.
+
+`limites-consultas-graphql` se aplica sin cambios; S30 solo suma pruebas de regresión sobre la relación real.
 
 ## Impact
 
