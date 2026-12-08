@@ -1,4 +1,5 @@
-import { NOTAS_ORIGEN } from '../../catalogo';
+import { GRAPHQL_MAX_INT, GRAPHQL_MIN_INT } from 'graphql';
+import { NOTAS_ORIGEN, precioEnCentavos } from '../../catalogo';
 import type { TipoProducto as TipoEnBase, Variedad } from '../../tipos';
 import { TipoProducto, type ProductoResolvers } from '../generated/resolvers-types';
 
@@ -25,4 +26,11 @@ export const Producto: ProductoResolvers = {
   tamanio: (p) => p.tamano,
   gramosCafe: (p) => p.gramos,
   variedad: (p) => (p.variedad ? aVariedad(p.variedad) : null),
+  precio(producto) {
+    const centavos = precioEnCentavos(producto);
+    if (centavos % 100 !== 0 || centavos < GRAPHQL_MIN_INT * 100 || centavos > GRAPHQL_MAX_INT * 100) {
+      throw new RangeError('El precio no se puede representar como un entero en pesos.');
+    }
+    return centavos / 100;
+  },
 };
