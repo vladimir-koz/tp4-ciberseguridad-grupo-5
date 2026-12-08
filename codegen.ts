@@ -13,6 +13,7 @@ const config: CodegenConfig = {
           Pedido: '../../tipos#PedidoProyectable',
           ItemPedido: '../../tipos#PedidoItemPersistido',
           Mesa: '../../tipos#MesaPersistida',
+          Resena: '../../tipos#Comentario',
         },
       },
     },

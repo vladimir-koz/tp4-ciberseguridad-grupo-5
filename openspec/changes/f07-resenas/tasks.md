@@ -1,74 +1,109 @@
-# Tareas de F07 — Reseñas por GraphQL
+    # Tareas de F07 — Reseñas por GraphQL
 
-## 1. RED
+    ## 1. RED
 
-- [x] 1.1 Confirmar la aprobación de la SPEC y registrar la conformidad grupal con la nulabilidad histórica en el PR antes de escribir las pruebas. Registrar rama y SHA base. Verificar PostgreSQL 16, la identidad de P04, el destino de `.env.test` o `TEST_DATABASE_URL` sin exponer credenciales y los puertos en uso. Usar los procedimientos del README y ejecutar fixtures y limpieza únicamente contra la base dedicada autorizada.
-- [x] 1.2 F07-CA-01 y F07-CA-02 · En `tests/resolvers/f07-resenas.test.ts`, usar Apollo `executeOperation` y servicios instrumentados para comprobar la lectura anónima, la proyección pública, los nulos históricos, la fecha UTC y el texto intacto. Verificar el rechazo de una selección ajena a la proyección o de un argumento `autor`. Comprobar que la creación usa el `username` de la identidad efectiva, entrega el texto intacto al servicio y, sin sesión, devuelve `UNAUTHENTICATED` sin llamar al servicio.
-- [x] 1.3 F07-CA-03 · En `tests/unit/f07-resenas.test.ts`, cubrir 0, 1, 500 y 501 puntos de código, espacios exteriores, contenido blanco, caracteres suplementarios, U+0000 y sustitutos sin pareja. Cubrir puntajes 0, 1, 5, 6, fraccionarios y cadenas. Con `executeOperation`, comprobar el error público y la falta de escritura para rechazo Zod, literal inválido y variable incompatible. Mantener los casos ejecutables si el schema o el validador de F07 aún no existen y registrar esa causa.
-- [x] 1.4 F07-CA-04 · En la suite de resolvers, comprobar éxito ADMIN, todos los roles denegados, anónimo, ID cero, negativo, fuera de rango, inválido y una fila inexistente. Verificar ausencia de llamadas al servicio ante rechazo, incluso ante un ID mal formado que haya superado la coerción de `ID` y un rol inválido. En `tests/integration/f07-resenas.test.ts`, verificar el borrado real y `NOT_FOUND` al repetirlo.
-- [x] 1.5 F07-CA-05 · En integración, sembrar más de una página con IDs, fechas repetidas y fechas nulas. Comprobar orden, páginas consecutivas, página vacía, argumentos omitidos o nulos, `limit` 1/50 y `offset` 0/10000. Verificar que los literales o variables fuera de rango producen HTTP 400 y cero invocaciones al servicio y comprobar el uso de página parametrizada en la capa de persistencia.
-- [x] 1.6 F07-CA-06 · Con la aplicación real y Supertest, comprobar `login → crearResena → logout → crearResena` y persistencia de la primera fila aunque la respuesta sea `data: null`. Verificar denegación con sesión revocada. Partir de ADMIN y usar un `login` de un usuario de otro rol antes del borrado para comprobar el rechazo y la conservación de la fila. Mantener cada prueba dentro de los límites de S26.
-- [x] 1.7 F07-CA-07 · En integración, comparar GET, POST y DELETE REST con sus contratos vigentes, y comprobar que POST y DELETE conservan sus respuestas con token válido y devuelven HTTP 403 con `csrf_invalido` cuando falta el token o es inválido. En GraphQL, probar una mutación autorizada con sesión, mismo origen y JSON sin token REST. Verificar HTTP 403 para `Origin` ajeno o `null` y HTTP 415 para tipo de medio distinto de JSON con origen permitido, sin resolver ni escribir. Confirmar que `csrfPrevention` de Apollo sigue activo y que se conservan método, cuerpo y códigos de F01. En producción, comprobar errores de entrada y un fallo inesperado controlado con mensaje genérico y sin traza, valores ni detalles SQL. Usar texto de prueba inerte, como `<em>reseña</em>`, para comprobar el recorrido literal por respuesta y persistencia. C04 prueba su representación DOM.
-- [x] 1.8 F07-CA-02, F07-CA-04 y F07-CA-06 · Si F07 incorpora el guarda antes de F06, probar directamente `src/graphql/autorizacion.ts::exigirRol(contexto, ...roles: Rol[]): UsuarioSesion` en `tests/unit/f07-autorizacion.test.ts`. Verificar `UNAUTHENTICATED` con «Necesitás iniciar sesión.» sin usuario, devolución del usuario para cada rol permitido, y `FORBIDDEN` con «No tenés permisos para esta operación.» para roles no permitidos. Usar el mismo contexto con un getter de `usuario` que pase de ADMIN a un rol denegado y luego a una sesión ausente. Si el guarda ya existe, reutilizarlo y mantener la cobertura de los resolvers y el recorrido serial de F07.
-- [x] 1.9 Seguir el precedente de F08 en `vitest.config.mts`. Añadir solo `tests/integration/f07-*.test.ts` al `include` del proyecto `seguridad` y `tests/{unit,resolvers}/f07-*.test.ts` al de `seguridad-graphql`. Verificar el descubrimiento con `npx --no-install vitest list --project seguridad --project seguridad-graphql f07-` y comprobar la ejecución de todos los archivos F07 que correspondan en `npm test` y `npm run test:seguridad`.
-- [x] 1.10 Ejecutar todas las suites de F07 aplicables sobre el código base antes de iniciar GREEN. Registrar comando, SHA, resultados por CA, casos aprobados como regresiones y motivos concretos de los fallos. Mantener las pruebas previas intactas y documentar cualquier comprobación que dependa de completar el SDL.
+    - [x] 1.1 Confirmar la aprobación de la SPEC y registrar la conformidad grupal con la nulabilidad histórica en el PR antes de escribir las pruebas. Registrar rama y SHA base. Verificar PostgreSQL 16, la identidad de P04, el destino de `.env.test` o `TEST_DATABASE_URL` sin exponer credenciales y los puertos en uso. Usar los procedimientos del README y ejecutar fixtures y limpieza únicamente contra la base dedicada autorizada.
+    - [x] 1.2 F07-CA-01 y F07-CA-02 · En `tests/resolvers/f07-resenas.test.ts`, usar Apollo `executeOperation` y servicios instrumentados para comprobar la lectura anónima, la proyección pública, los nulos históricos, la fecha UTC y el texto intacto. Verificar el rechazo de una selección ajena a la proyección o de un argumento `autor`. Comprobar que la creación usa el `username` de la identidad efectiva, entrega el texto intacto al servicio y, sin sesión, devuelve `UNAUTHENTICATED` sin llamar al servicio.
+    - [x] 1.3 F07-CA-03 · En `tests/unit/f07-resenas.test.ts`, cubrir 0, 1, 500 y 501 puntos de código, espacios exteriores, contenido blanco, caracteres suplementarios, U+0000 y sustitutos sin pareja. Cubrir puntajes 0, 1, 5, 6, fraccionarios y cadenas. Con `executeOperation`, comprobar el error público y la falta de escritura para rechazo Zod, literal inválido y variable incompatible. Mantener los casos ejecutables si el schema o el validador de F07 aún no existen y registrar esa causa.
+    - [x] 1.4 F07-CA-04 · En la suite de resolvers, comprobar éxito ADMIN, todos los roles denegados, anónimo, ID cero, negativo, fuera de rango, inválido y una fila inexistente. Verificar ausencia de llamadas al servicio ante rechazo, incluso ante un ID mal formado que haya superado la coerción de `ID` y un rol inválido. En `tests/integration/f07-resenas.test.ts`, verificar el borrado real y `NOT_FOUND` al repetirlo.
+    - [x] 1.5 F07-CA-05 · En integración, sembrar más de una página con IDs, fechas repetidas y fechas nulas. Comprobar orden, páginas consecutivas, página vacía, argumentos omitidos o nulos, `limit` 1/50 y `offset` 0/10000. Verificar que los literales o variables fuera de rango producen HTTP 400 y cero invocaciones al servicio y comprobar el uso de página parametrizada en la capa de persistencia.
+    - [x] 1.6 F07-CA-06 · Con la aplicación real y Supertest, comprobar `login → crearResena → logout → crearResena` y persistencia de la primera fila aunque la respuesta sea `data: null`. Verificar denegación con sesión revocada. Partir de ADMIN y usar un `login` de un usuario de otro rol antes del borrado para comprobar el rechazo y la conservación de la fila. Mantener cada prueba dentro de los límites de S26.
+    - [x] 1.7 F07-CA-07 · En integración, comparar GET, POST y DELETE REST con sus contratos vigentes, y comprobar que POST y DELETE conservan sus respuestas con token válido y devuelven HTTP 403 con `csrf_invalido` cuando falta el token o es inválido. En GraphQL, probar una mutación autorizada con sesión, mismo origen y JSON sin token REST. Verificar HTTP 403 para `Origin` ajeno o `null` y HTTP 415 para tipo de medio distinto de JSON con origen permitido, sin resolver ni escribir. Confirmar que `csrfPrevention` de Apollo sigue activo y que se conservan método, cuerpo y códigos de F01. En producción, comprobar errores de entrada y un fallo inesperado controlado con mensaje genérico y sin traza, valores ni detalles SQL. Usar texto de prueba inerte, como `<em>reseña</em>`, para comprobar el recorrido literal por respuesta y persistencia. C04 prueba su representación DOM.
+    - [x] 1.8 F07-CA-02, F07-CA-04 y F07-CA-06 · Si F07 incorpora el guarda antes de F06, probar directamente `src/graphql/autorizacion.ts::exigirRol(contexto, ...roles: Rol[]): UsuarioSesion` en `tests/unit/f07-autorizacion.test.ts`. Verificar `UNAUTHENTICATED` con «Necesitás iniciar sesión.» sin usuario, devolución del usuario para cada rol permitido, y `FORBIDDEN` con «No tenés permisos para esta operación.» para roles no permitidos. Usar el mismo contexto con un getter de `usuario` que pase de ADMIN a un rol denegado y luego a una sesión ausente. Si el guarda ya existe, reutilizarlo y mantener la cobertura de los resolvers y el recorrido serial de F07.
+    - [x] 1.9 Seguir el precedente de F08 en `vitest.config.mts`. Añadir solo `tests/integration/f07-*.test.ts` al `include` del proyecto `seguridad` y `tests/{unit,resolvers}/f07-*.test.ts` al de `seguridad-graphql`. Verificar el descubrimiento con `npx --no-install vitest list --project seguridad --project seguridad-graphql f07-` y comprobar la ejecución de todos los archivos F07 que correspondan en `npm test` y `npm run test:seguridad`.
+    - [x] 1.10 Ejecutar todas las suites de F07 aplicables sobre el código base antes de iniciar GREEN. Registrar comando, SHA, resultados por CA, casos aprobados como regresiones y motivos concretos de los fallos. Mantener las pruebas previas intactas y documentar cualquier comprobación que dependa de completar el SDL.
 
-### Evidencia RED — 2026-12-08
+    ### Evidencia RED — 2026-12-08
 
-- Rama `feat/f07-implementacion`, árbol inicial limpio, SHA base `ceee5e7a1bb38c0a4736f2ce5fbb751883fecdf0`. La SPEC aprobada, incluida la nulabilidad histórica, está integrada por el PR #57.
-- P04 verificado en lectura por `127.0.0.1:5434` con `pg_isready` y una consulta al catálogo usando el destino de `.env.test`. PostgreSQL 16.15, base `origen_test`, marca `cafeteria-origen:testing`, rol operativo `origen_test_app` sin privilegios de creación y mesa de prueba F04 `199/99` deshabilitada. Supertest usó puertos efímeros. Los datos de los casos se prepararon y limpiaron solamente en la base de pruebas autorizada.
-- `exigirRol` todavía no está presente en la base. Se incluyó la suite directa con la firma, códigos y mensajes de F06. Para poder ejecutar y contabilizar cada caso unitario desde RED, el guarda y el esquema Zod se cargan dentro de cada prueba. El test del validador usa la ruta `src/graphql/validaciones/resenas.ts` y la exportación `esquemaResena`, siguiendo el precedente de `esquemaLogin` de F08.
-- Los casos GraphQL usan el esquema y la fábrica reales. Los errores por campos de entrada inválidos en el documento se distinguen del rechazo por operación ausente mediante la ubicación del argumento o literal. Se verificaron esas ubicaciones contra el SDL aprobado del diseño sin modificar el esquema del repositorio.
+    - Rama `feat/f07-implementacion`, árbol inicial limpio, SHA base `ceee5e7a1bb38c0a4736f2ce5fbb751883fecdf0`. La SPEC aprobada, incluida la nulabilidad histórica, está integrada por el PR #57.
+    - P04 verificado en lectura por `127.0.0.1:5434` con `pg_isready` y una consulta al catálogo usando el destino de `.env.test`. PostgreSQL 16.15, base `origen_test`, marca `cafeteria-origen:testing`, rol operativo `origen_test_app` sin privilegios de creación y mesa de prueba F04 `199/99` deshabilitada. Supertest usó puertos efímeros. Los datos de los casos se prepararon y limpiaron solamente en la base de pruebas autorizada.
+    - `exigirRol` todavía no está presente en la base. Se incluyó la suite directa con la firma, códigos y mensajes de F06. Para poder ejecutar y contabilizar cada caso unitario desde RED, el guarda y el esquema Zod se cargan dentro de cada prueba. El test del validador usa la ruta `src/graphql/validaciones/resenas.ts` y la exportación `esquemaResena`, siguiendo el precedente de `esquemaLogin` de F08.
+    - Los casos GraphQL usan el esquema y la fábrica reales. Los errores por campos de entrada inválidos en el documento se distinguen del rechazo por operación ausente mediante la ubicación del argumento o literal. Se verificaron esas ubicaciones contra el SDL aprobado del diseño sin modificar el esquema del repositorio.
 
-**Comandos y descubrimiento**
+    **Comandos y descubrimiento**
 
-```bash
-pg_isready -h 127.0.0.1 -p 5434
-npx --no-install vitest list --filesOnly --project seguridad --project seguridad-graphql f07-
-npx --no-install vitest list --filesOnly --project unitarios --project resolvers --project http f07-
-npm test -- f07- --reporter=json --outputFile=/tmp/f07-red.V2YqbK/npm-test.json
-npm run test:seguridad -- f07- --reporter=json --outputFile=/tmp/f07-red.V2YqbK/test-seguridad.json
-npm run typecheck
-openspec validate --all --strict
-git diff --check
-```
+    ```bash
+    pg_isready -h 127.0.0.1 -p 5434
+    npx --no-install vitest list --filesOnly --project seguridad --project seguridad-graphql f07-
+    npx --no-install vitest list --filesOnly --project unitarios --project resolvers --project http f07-
+    npm test -- f07- --reporter=json --outputFile=/tmp/f07-red.V2YqbK/npm-test.json
+    npm run test:seguridad -- f07- --reporter=json --outputFile=/tmp/f07-red.V2YqbK/test-seguridad.json
+    npm run typecheck
+    openspec validate --all --strict
+    git diff --check
+    ```
 
-| Archivo | Proyecto habitual | Proyecto de seguridad | Aprobadas | Fallidas |
-| --- | --- | --- | ---: | ---: |
-| `tests/unit/f07-autorizacion.test.ts` | `unitarios` | `seguridad-graphql` | 0 | 9 |
-| `tests/unit/f07-resenas.test.ts` | `unitarios` | `seguridad-graphql` | 0 | 18 |
-| `tests/resolvers/f07-resenas.test.ts` | `resolvers` | `seguridad-graphql` | 0 | 25 |
-| `tests/integration/f07-resenas.test.ts` | `http` | `seguridad` | 10 | 20 |
-| **Total en cada ejecución** | | | **10** | **72** |
+    | Archivo | Proyecto habitual | Proyecto de seguridad | Aprobadas | Fallidas |
+    | --- | --- | --- | ---: | ---: |
+    | `tests/unit/f07-autorizacion.test.ts` | `unitarios` | `seguridad-graphql` | 0 | 9 |
+    | `tests/unit/f07-resenas.test.ts` | `unitarios` | `seguridad-graphql` | 0 | 18 |
+    | `tests/resolvers/f07-resenas.test.ts` | `resolvers` | `seguridad-graphql` | 0 | 25 |
+    | `tests/integration/f07-resenas.test.ts` | `http` | `seguridad` | 10 | 20 |
+    | **Total en cada ejecución** | | | **10** | **72** |
 
-Ambos comandos de pruebas ejecutaron los 82 casos y devolvieron código 1 por los fallos RED. Cero casos omitidos. No hubo errores de preparación, DB ni puertos. Typecheck, OpenSpec estricto y la comprobación de espacios pasaron.
+    Ambos comandos de pruebas ejecutaron los 82 casos y devolvieron código 1 por los fallos RED. Cero casos omitidos. No hubo errores de preparación, DB ni puertos. Typecheck, OpenSpec estricto y la comprobación de espacios pasaron.
 
-| Criterio | Aprobadas | Fallidas | Resultado observado sobre el SHA base |
-| --- | ---: | ---: | --- |
-| F07-CA-01 | 0 | 3 | `resenas` se rechaza durante la validación y la introspección de `Resena` devuelve `null`. La fixture SQL admite la fila con cuatro nulos. |
-| F07-CA-02 | 0 | 12 | Falta el guarda para los cinco casos directos. Sin `crearResena` no se alcanza el resolver, ni se registra el autor o se devuelve el error de sesión esperado. El caso del argumento `autor` se rechaza en el campo ausente. |
-| F07-CA-03 | 0 | 23 | Faltan el esquema Zod de reseñas para 18 casos y `crearResena` para los cinco casos de documento, coerción y validación de dominio. |
-| F07-CA-04 | 0 | 16 | El guarda aún falta para tres casos directos. El SDL sin `eliminarResena` impide ejecutar los casos de roles e ID y comprobar el borrado y la fila inexistente. |
-| F07-CA-05 | 0 | 10 | La ausencia de `resenas` produce HTTP 400 de validación del documento antes de la paginación. No se llega al límite de S28 ni al SELECT paginado. |
-| F07-CA-06 | 0 | 4 | Falta el guarda para la lectura viva directa. En HTTP se rechaza el documento antes de ejecutar la secuencia que contiene operaciones F07. La sesión revocada no escribe y el intento de borrado deja la fila intacta, pero ambos se rechazan en validación sin llegar a autorización. |
-| F07-CA-07 | 10 | 4 | Regresiones aprobadas en REST, transporte y Apollo. Los cuatro casos que requieren `crearResena` fallan en validación del documento antes del alta sin token REST, la coerción, la validación del resolver o el fallo del servicio en producción. |
+    | Criterio | Aprobadas | Fallidas | Resultado observado sobre el SHA base |
+    | --- | ---: | ---: | --- |
+    | F07-CA-01 | 0 | 3 | `resenas` se rechaza durante la validación y la introspección de `Resena` devuelve `null`. La fixture SQL admite la fila con cuatro nulos. |
+    | F07-CA-02 | 0 | 12 | Falta el guarda para los cinco casos directos. Sin `crearResena` no se alcanza el resolver, ni se registra el autor o se devuelve el error de sesión esperado. El caso del argumento `autor` se rechaza en el campo ausente. |
+    | F07-CA-03 | 0 | 23 | Faltan el esquema Zod de reseñas para 18 casos y `crearResena` para los cinco casos de documento, coerción y validación de dominio. |
+    | F07-CA-04 | 0 | 16 | El guarda aún falta para tres casos directos. El SDL sin `eliminarResena` impide ejecutar los casos de roles e ID y comprobar el borrado y la fila inexistente. |
+    | F07-CA-05 | 0 | 10 | La ausencia de `resenas` produce HTTP 400 de validación del documento antes de la paginación. No se llega al límite de S28 ni al SELECT paginado. |
+    | F07-CA-06 | 0 | 4 | Falta el guarda para la lectura viva directa. En HTTP se rechaza el documento antes de ejecutar la secuencia que contiene operaciones F07. La sesión revocada no escribe y el intento de borrado deja la fila intacta, pero ambos se rechazan en validación sin llegar a autorización. |
+    | F07-CA-07 | 10 | 4 | Regresiones aprobadas en REST, transporte y Apollo. Los cuatro casos que requieren `crearResena` fallan en validación del documento antes del alta sin token REST, la coerción, la validación del resolver o el fallo del servicio en producción. |
 
-**Regresiones aprobadas (F07-CA-07).** Contrato REST de listado público, alta y borrado con token válido y validación existente (1 caso). Rechazo REST de POST y DELETE con token ausente o inválido (4 casos). Rechazos GraphQL en el router por origen ajeno, origen `null`, tipo de medio no JSON y método GET, sin invocar Apollo (4 casos). Prevención CSRF comprobada directamente en la instancia real de Apollo, sin pasar por el router (1 caso).
+    **Regresiones aprobadas (F07-CA-07).** Contrato REST de listado público, alta y borrado con token válido y validación existente (1 caso). Rechazo REST de POST y DELETE con token ausente o inválido (4 casos). Rechazos GraphQL en el router por origen ajeno, origen `null`, tipo de medio no JSON y método GET, sin invocar Apollo (4 casos). Prevención CSRF comprobada directamente en la instancia real de Apollo, sin pasar por el router (1 caso).
 
-## 2. GREEN
+    ## 2. GREEN
 
-- [ ] 2.1 Incorporar el SDL revisado, generar tipos y completar la proyección de `Resena` y la tipificación de histórico. Verificar campos públicos, fecha UTC, texto y nulos con F07-CA-01.
-- [ ] 2.2 Conectar `resenas` con los servicios y el paginador compartido. Aplicar página parametrizada a la consulta ordenada y preservar la llamada REST sin página. Verificar F07-CA-05 y la regresión GET de F07-CA-07.
-- [ ] 2.3 Reutilizar el guarda acordado con F06 o incorporarlo y ejecutar sus pruebas unitarias directas de 1.8. Validar y crear usando el autor vigente de F08, conservar el texto y reutilizar la inserción existente. Verificar F07-CA-02, F07-CA-03 y los casos de creación serial de F07-CA-06.
-- [ ] 2.4 Implementar la eliminación autorizada, con validación de ID y uso del borrado parametrizado. Verificar F07-CA-04 y el caso de cambio de rol de F07-CA-06.
-- [ ] 2.5 Reejecutar los siete criterios sobre el mismo RED y registrar los resultados por criterio, junto con las comprobaciones de error público y coexistencia de F07-CA-07.
+    - [x] 2.1 Incorporar el SDL revisado, generar tipos y completar la proyección de `Resena` y la tipificación de histórico. Verificar campos públicos, fecha UTC, texto y nulos con F07-CA-01.
+    - [x] 2.2 Conectar `resenas` con los servicios y el paginador compartido. Aplicar página parametrizada a la consulta ordenada y preservar la llamada REST sin página. Verificar F07-CA-05 y la regresión GET de F07-CA-07.
+    - [x] 2.3 Reutilizar el guarda acordado con F06 o incorporarlo y ejecutar sus pruebas unitarias directas de 1.8. Validar y crear usando el autor vigente de F08, conservar el texto y reutilizar la inserción existente. Verificar F07-CA-02, F07-CA-03 y los casos de creación serial de F07-CA-06.
+    - [x] 2.4 Implementar la eliminación autorizada, con validación de ID y uso del borrado parametrizado. Verificar F07-CA-04 y el caso de cambio de rol de F07-CA-06.
+    - [x] 2.5 Reejecutar los siete criterios sobre el mismo RED y registrar los resultados por criterio, junto con las comprobaciones de error público y coexistencia de F07-CA-07.
 
-## 3. Verificación integrada
+    ### Evidencia GREEN — 2026-12-08
 
-- [ ] 3.1 Ejecutar `npm run codegen` y repetirlo para verificar una salida reproducible. Ejecutar `npm run typecheck` y `npm test` sobre P04 verificado, incluidas las regresiones F01, F02 y F08.
-- [ ] 3.2 Ejecutar `npm run test:seguridad` y `npm run check:security`. Confirmar el descubrimiento de F07, el guardado de texto literal y la continuidad de los controles vigentes de sesión, CSRF, alias, profundidad, costo, batching, tamaño de cuerpo y errores de producción.
-- [ ] 3.3 Ejecutar `openspec validate --all --strict` y `git diff --check`. Registrar comandos, cantidades reales y limitaciones antes de la revisión.
+    - GREEN se ejecutó sobre el commit RED `1b8396d99358072c467a398a925f7bf5acb3542f` en `feat/f07-implementacion`, con las pruebas y la configuración de Vitest de ese commit intactas.
+    - Se reutilizó P04 en `127.0.0.1:5434`. `pg_isready` y una consulta de lectura confirmaron PostgreSQL 16.15, base `origen_test`, marca P04, rol `origen_test_app` con permisos acotados y la fixture F04 `199/99` deshabilitada.
+    - La ejecución filtrada de `npm test -- f07- --reporter=json --outputFile=/tmp/f07-green-especifica-1b8396d.json` aprobó **82 de 82 casos**, con cero fallos y cero omisiones. Las 10 regresiones del RED siguieron aprobadas.
 
-## Workflow follow-up
+    | Criterio | Aprobadas | Verificación |
+    | --- | ---: | --- |
+    | F07-CA-01 | 3 | Lectura pública y proyección de campos, nulos, texto literal y fecha UTC. |
+    | F07-CA-02 | 12 | Autor de sesión, roles habilitados, rechazo sin sesión y sin entrada de autor. |
+    | F07-CA-03 | 23 | Límites, Unicode, preservación del texto, tipos y puntajes, con errores públicos controlados. |
+    | F07-CA-04 | 16 | Borrado ADMIN, rechazo antes de consultar, ID canónico y fila inexistente. |
+    | F07-CA-05 | 10 | Orden descendente, límites S28 y paginación parametrizada en PostgreSQL. |
+    | F07-CA-06 | 4 | Identidad viva en el guarda, mutaciones seriales y revocación. |
+    | F07-CA-07 | 14 | Coexistencia REST, controles CSRF por transporte y errores públicos de producción. |
 
-- C08 debe retirar las rutas REST de reseñas. Su verificación integrada comprueba que se han retirado `POST /api/comentarios` y `DELETE /api/comentarios/:id`, que permitían publicar con autor arbitrario y eliminar sin autorización por rol.
+    ### Contrato compartido de autorización
+
+    F06, F09 y S30 pueden importar `exigirRol` de `src/graphql/autorizacion.ts`. Su firma es `exigirRol(contexto: ContextoGraphQL, ...roles: Rol[]): UsuarioSesion`. Cada invocación lee `contexto.usuario` en el momento de ejecutar el resolver y devuelve esa identidad si su rol persistido está en la lista explícita de roles admitidos. La ausencia de sesión emite `UNAUTHENTICATED` con «Necesitás iniciar sesión.». Una identidad con rol excluido emite `FORBIDDEN` con «No tenés permisos para esta operación.». Usar el guarda al inicio de cada resolver o campo protegido, antes de la validación de dominio y del acceso a los servicios.
+
+    ## 3. Verificación integrada
+
+    - [x] 3.1 Ejecutar `npm run codegen` y repetirlo para verificar una salida reproducible. Ejecutar `npm run typecheck` y `npm test` sobre P04 verificado, incluidas las regresiones F01, F02 y F08.
+    - [x] 3.2 Ejecutar `npm run test:seguridad` y `npm run check:security`. Confirmar el descubrimiento de F07, el guardado de texto literal y la continuidad de los controles vigentes de sesión, CSRF, alias, profundidad, costo, batching, tamaño de cuerpo y errores de producción.
+    - [x] 3.3 Ejecutar `openspec validate --all --strict` y `git diff --check`. Registrar comandos, cantidades reales y limitaciones antes de la revisión.
+
+    ### Resultados de verificación integrada
+
+    | Comando | Resultado |
+    | --- | --- |
+    | `npm run codegen` (dos ejecuciones) | Ambas correctas. El SHA-256 de `src/graphql/generated/resolvers-types.ts` fue idéntico, `0b0e3996d2f3e265979a0c364fb65c78ac1d72df987ac4b396cb05c95e19306a`. |
+    | `npm run typecheck` | Correcto. |
+    | `npm test -- --reporter=json --outputFile=/tmp/f07-green-integrada-1b8396d.json` | 45 archivos, 323 pruebas aprobadas, 0 fallidas, 0 omitidas. Incluye F01, F02, F07 y F08. |
+    | `npx --no-install vitest list --filesOnly --project seguridad --project seguridad-graphql f07-` | Los cuatro archivos F07 se descubrieron en sus proyectos aprobados. |
+    | `npm run test:seguridad -- --reporter=json --outputFile=/tmp/f07-green-seguridad-1b8396d.json` | 29 archivos, 246 pruebas aprobadas, 0 fallidas, 0 omitidas. Incluye los 82 casos F07. |
+    | `npm run check:security` | 37 de 37 controles críticos aprobados. Siguen pendientes las recomendaciones AUTH-13 y CFG-05, fuera de F07. |
+    | `openspec validate --all --strict` | 13 elementos válidos, 0 fallidos. |
+    | `git diff --check` | Correcto. Las pruebas RED y la configuración de Vitest coinciden con el commit RED. |
+
+    Durante la coexistencia se conservan las rutas REST de reseñas. La migración de sus consumidores corresponde a C04 y C05. El retiro de las rutas legadas con publicación de autor arbitrario y borrado sin autorización por rol sigue a cargo de C08.
+
+    ## Workflow follow-up
+
+    - C08 debe retirar las rutas REST de reseñas. Su verificación integrada comprueba que se han retirado `POST /api/comentarios` y `DELETE /api/comentarios/:id`, que permitían publicar con autor arbitrario y eliminar sin autorización por rol.

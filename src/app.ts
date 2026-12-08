@@ -14,6 +14,7 @@ import { Mutation } from './graphql/resolvers/Mutation';
 import { Pedido } from './graphql/resolvers/Pedido';
 import { Producto } from './graphql/resolvers/Producto';
 import { Query } from './graphql/resolvers/Query';
+import { Resena } from './graphql/resolvers/Resena';
 import { formatError, opcionesDeValidacion, pluginLimiteDeCosto } from './graphql/seguridad';
 import { rutaNoEncontrada, manejadorErrores } from './middleware/errores';
 import { emitirTokenCsrf, verificarCsrf } from './middleware/csrf';
@@ -123,7 +124,7 @@ export async function crearAplicacion(): Promise<Aplicacion> {
   const esProduccion = config.nodeEnv === 'production';
   const apollo = new ApolloServer<ContextoGraphQL>({
     typeDefs,
-    resolvers: { Query, Mutation, Producto, Pedido, ItemPedido, Mesa },
+    resolvers: { Query, Mutation, Producto, Pedido, ItemPedido, Mesa, Resena },
     csrfPrevention: true,
     allowBatchedHttpRequests: false,
     introspection: !esProduccion,

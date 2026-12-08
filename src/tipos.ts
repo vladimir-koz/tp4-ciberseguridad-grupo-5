@@ -114,7 +114,7 @@ export interface Comentario {
   autor: string | null;
   texto: string | null;
   calificacion: number | null;
-  creado_en: Date;
+  creado_en: Date | null;
 }
 
 /** Error con código de estado HTTP opcional. */

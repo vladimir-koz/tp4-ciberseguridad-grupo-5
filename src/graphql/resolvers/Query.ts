@@ -1,4 +1,5 @@
 import * as catalogo from '../../services/catalogo.service';
+import * as comentarios from '../../services/comentarios.service';
 import type { QueryResolvers } from '../generated/resolvers-types';
 import { aUsuario } from '../usuario';
 import { leerFiltro, leerId } from '../validaciones/catalogo';
@@ -21,6 +22,9 @@ export const Query: QueryResolvers = {
   },
   async variedades() {
     return (await catalogo.variedades({ soloActivos: true })).map(aVariedad);
+  },
+  resenas(_raiz, argumentos) {
+    return comentarios.listar(leerPaginacion(argumentos));
   },
   yo(_raiz, _argumentos, { usuario }) {
     return usuario ? aUsuario(usuario) : null;
