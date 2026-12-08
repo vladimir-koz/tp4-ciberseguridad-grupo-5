@@ -26,6 +26,8 @@ import {
   type ValidationContext,
   type ValidationRule,
 } from 'graphql';
+import { MENSAJE_LIMITE_LOGIN, rateLimitLogin, type IntentoLogin } from '../services/limite-intentos-login';
+import type { ContextoGraphQL } from './contexto';
 import { LIMIT_POR_DEFECTO, MENSAJE_PAGINACION, esquemaPaginacion } from './validaciones/paginacion';
 
 // S27 — Profundidad máxima de un documento: el campo raíz es el nivel 1.
@@ -108,6 +110,48 @@ export const opcionesDeValidacion: OpcionesDeValidacion = {
   validationRules: [limiteDeProfundidad(PROFUNDIDAD_MAXIMA)],
   maxRecursiveSelections: true,
 };
+
+const MAXIMO_ALIAS = 5;
+const MENSAJE_LIMITE_ALIAS = 'La consulta supera el límite de alias permitido.';
+
+/** Cuenta alias de la operación seleccionada, hasta el primer valor fuera del límite. */
+export function contarAlias({ documento, operacion }: Pick<EntradaCosto, 'documento' | 'operacion'>): number {
+  const fragments = new Map<string, FragmentDefinitionNode>();
+  for (const definicion of documento.definitions) {
+    if (definicion.kind === Kind.FRAGMENT_DEFINITION) fragments.set(definicion.name.value, definicion);
+  }
+  const memoria = new Map<string, number>();
+  const enCurso = new Set<string>();
+
+  function contarFragment(nombre: string): number {
+    const guardado = memoria.get(nombre);
+    if (guardado !== undefined) return guardado;
+    const fragmento = fragments.get(nombre);
+    if (!fragmento || enCurso.has(nombre)) return 0;
+
+    enCurso.add(nombre);
+    const alias = contarSeleccion(fragmento.selectionSet);
+    enCurso.delete(nombre);
+    memoria.set(nombre, alias);
+    return alias;
+  }
+
+  function contarSeleccion(seleccion: SelectionSetNode): number {
+    let alias = 0;
+    for (const nodo of seleccion.selections) {
+      if (nodo.kind === Kind.FRAGMENT_SPREAD) {
+        alias += contarFragment(nodo.name.value);
+      } else {
+        if (nodo.kind === Kind.FIELD && nodo.alias) alias++;
+        if (nodo.selectionSet && alias <= MAXIMO_ALIAS) alias += contarSeleccion(nodo.selectionSet);
+      }
+      if (alias > MAXIMO_ALIAS) return MAXIMO_ALIAS + 1;
+    }
+    return alias;
+  }
+
+  return contarSeleccion(operacion.selectionSet);
+}
 
 // S28 — Presupuesto de costo estimado por operación.
 export const COSTO_MAXIMO = 5000;
@@ -224,8 +268,8 @@ function rechazoPrevio(mensaje: string, codigo: string): GraphQLError {
 }
 
 /**
- * Antes de ejecutar, valida los rangos de paginación de cada campo y luego el
- * presupuesto de costo. Si las variables no se pueden coaccionar, no decide:
+ * Antes de ejecutar, valida alias, paginación y presupuesto de costo, en ese
+ * orden. Si las variables no se pueden coaccionar, deja actuar a Apollo:
  * Apollo responde después `BAD_USER_INPUT` con HTTP 400.
  */
 export function pluginLimiteDeCosto<TContexto extends BaseContext>(): ApolloServerPlugin<TContexto> {
@@ -238,6 +282,9 @@ export function pluginLimiteDeCosto<TContexto extends BaseContext>(): ApolloServ
           if (!variables) return;
 
           const entrada = { esquema: schema, documento: document, operacion: operation };
+          if (contarAlias(entrada) > MAXIMO_ALIAS) {
+            throw rechazoPrevio(MENSAJE_LIMITE_ALIAS, 'TOO_MANY_REQUESTS');
+          }
           const costo = recorrerOperacion(entrada, variables, (campo, argumentos) => {
             if (!campo.args.some(({ name }) => name === 'limit' || name === 'offset')) return;
             if (!esquemaPaginacion.safeParse({ limit: argumentos.limit, offset: argumentos.offset }).success) {
@@ -249,6 +296,18 @@ export function pluginLimiteDeCosto<TContexto extends BaseContext>(): ApolloServ
       };
     },
   };
+}
+
+/** Ejecuta un intento en el presupuesto compartido. El bloqueo es un error del campo. */
+export async function ejecutarIntentoLoginGraphQL<T>(
+  contexto: Pick<ContextoGraphQL, 'req'>,
+  intento: IntentoLogin<T>,
+): Promise<T> {
+  const decision = await rateLimitLogin(contexto.req.ip, intento);
+  if (decision.estado === 'bloqueado') {
+    throw new GraphQLError(MENSAJE_LIMITE_LOGIN, { extensions: { code: 'TOO_MANY_REQUESTS' } });
+  }
+  return decision.valor;
 }
 
 const mensajesDeProtocolo = new Map<string, string>([

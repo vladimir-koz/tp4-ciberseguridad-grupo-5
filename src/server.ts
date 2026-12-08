@@ -4,6 +4,7 @@ import { crearAplicacion } from './app';
 import config from './config';
 import { pool } from './db';
 import { inicializarBase } from './inicializar';
+import { cerrarLimitadorLogin } from './services/limite-intentos-login';
 
 export async function arrancar(): Promise<void> {
   try {
@@ -35,6 +36,7 @@ export async function arrancar(): Promise<void> {
       try {
         await aplicacion.cerrar();
       } finally {
+        cerrarLimitadorLogin();
         await pool.end();
       }
     }
