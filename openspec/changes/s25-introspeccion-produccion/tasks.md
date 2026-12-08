@@ -10,11 +10,11 @@
 
 ## 1. RED
 
-- [ ] 1.1 Confirmar revisión de S25 y versiones fijadas de Apollo y GraphQL. Confirmar F01, S27 y S31 integradas. Registrar el SHA, verificar el P04, PostgreSQL 16, rol restringido y puertos antes de las pruebas HTTP. Aislar los modos de la fábrica manteniendo el destino de pruebas.
-- [ ] 1.2 Escribir S25-CA-01 y S25-CA-04. Probar por separado `__schema` y `__type` en desarrollo, test y producción. Afirmar los rechazos HTTP de producción, cero llamadas al resolver de dominio, ausencia de `data` y el contrato público de los dos errores. Probar consultas dentro de los límites para distinguir el rechazo nativo de introspección de uno de profundidad o costo.
-- [ ] 1.3 Escribir S25-CA-02. Comprobar el contrato público GET/HEAD con `Accept: text/html` y un espía de paso a Apollo. Verificar además que la misma instancia de producción rechaza la entrega de HTML al pedir la landing directamente. Usar una cabecera de preflight en la comprobación directa para evitar un rechazo previo por CSRF. Afirmar un POST válido como control.
-- [ ] 1.4 Escribir S25-CA-03. Comprobar `__typename` en una consulta de identidad autenticada y en una mutación de cierre. Verificar que el POST legítimo ejecuta los resolvers y que se conserva el resultado de la sesión.
-- [ ] 1.5 Ejecutar los dos archivos en sus proyectos y verificar S25-CA-05 con el listado de ambos proyectos de seguridad, seguido de la ejecución filtrada. Registrar los resultados reales por criterio. Los comportamientos de introspección nativa y rechazo de GET/HEAD que ya pasen se documentan como regresiones. Completar RED antes de cambiar `src/app.ts`.
+- [x] 1.1 Confirmar revisión de S25 y versiones fijadas de Apollo y GraphQL. Confirmar F01, S27 y S31 integradas. Registrar el SHA, verificar el P04, PostgreSQL 16, rol restringido y puertos antes de las pruebas HTTP. Aislar los modos de la fábrica manteniendo el destino de pruebas.
+- [x] 1.2 Escribir S25-CA-01 y S25-CA-04. Probar por separado `__schema` y `__type` en desarrollo, test y producción. Afirmar los rechazos HTTP de producción, cero llamadas al resolver de dominio, ausencia de `data` y el contrato público de los dos errores. Probar consultas dentro de los límites para distinguir el rechazo nativo de introspección de uno de profundidad o costo.
+- [x] 1.3 Escribir S25-CA-02. Comprobar el contrato público GET/HEAD con `Accept: text/html` y un espía de paso a Apollo. Verificar además que la misma instancia de producción rechaza la entrega de HTML al pedir la landing directamente. Usar una cabecera de preflight en la comprobación directa para evitar un rechazo previo por CSRF. Afirmar un POST válido como control.
+- [x] 1.4 Escribir S25-CA-03. Comprobar `__typename` en una consulta de identidad autenticada y en una mutación de cierre. Verificar que el POST legítimo ejecuta los resolvers y que se conserva el resultado de la sesión.
+- [x] 1.5 Ejecutar los dos archivos en sus proyectos y verificar S25-CA-05 con el listado de ambos proyectos de seguridad, seguido de la ejecución filtrada. Registrar los resultados reales por criterio. Los comportamientos de introspección nativa y rechazo de GET/HEAD que ya pasen se documentan como regresiones. Completar RED antes de cambiar `src/app.ts`.
 
 ```sh
 npm exec -- vitest run --project resolvers --project http \
@@ -22,6 +22,32 @@ npm exec -- vitest run --project resolvers --project http \
 npm exec -- vitest list --filesOnly --project seguridad --project seguridad-graphql s25-
 npm run test:seguridad -- s25-
 ```
+
+### Evidencia RED del 8 de diciembre de 2026
+
+Base `d49a6603c7458def8ad4c7654292812bfee1fafa`, rama `feat/s25-implementacion`, Node.js `v24.14.0`, Apollo Server `4.13.0`, GraphQL `16.15.0` y Vitest `4.1.12`. Se comprobaron los puertos con `ss -ltn` y `pg_isready -h 127.0.0.1 -p 5434`. El P04 de `.env.test` en `127.0.0.1:5434` confirmó PostgreSQL 16.15, base `origen_test`, marca `cafeteria-origen:testing`, rol restringido `origen_test_app` con lectura sobre `mesas`, diez mesas habilitadas y fixture `199/99` deshabilitada. Se reutilizó ese P04 sin aplicar migraciones ni iniciar un PostgreSQL nuevo.
+
+Para las instancias por modo, la aplicación y Apollo usaron el mismo entorno y conservaron la conexión P04. Se ejecutaron los tres comandos de RED. Las invocaciones de Vitest que ejecutan pruebas usaron el prefijo `env -u TEST_DATABASE_URL` para seleccionar `.env.test`. La primera batería agregó `--reporter=verbose`. Tanto esa batería como la de seguridad filtrada dieron **1 fallo RED y 10 regresiones aprobadas de 11 casos**, código `1`.
+
+| Criterio | Resultado observado |
+| --- | --- |
+| S25-CA-01 | **7 regresiones aprobadas**, dos compartidas con CA-04. En el Apollo real y en el POST JSON, `__schema` y `__type` devolvieron datos en desarrollo y test. En producción devolvieron HTTP 400 con `GRAPHQL_VALIDATION_FAILED`, sin `data` ni llamadas al resolver de dominio observado. La introspección productiva ya queda deshabilitada por el default de Apollo. |
+| S25-CA-02 | **1 RED y 2 regresiones aprobadas.** En el Apollo real de producción, el GET directo con `Accept: text/html` y preflight devolvió `Content-Type: text/html` y cuerpo HTML. La fábrica todavía usa la landing de producción por defecto. En cambio, GET y HEAD públicos devolvieron HTTP 405 y `Allow: POST`, sin invocar Apollo. GET conservó el cuerpo de F01 y HEAD quedó sin cuerpo. El POST válido se verificó en CA-03. |
+| S25-CA-03 | **1 regresión aprobada.** La consulta de identidad y el logout por POST devolvieron HTTP 200 y los datos esperados, incluidos los tipos raíz `Query` y `Mutation` y el tipo anidado `Usuario`. Reenviar la cookie de fixture después de logout dio `yo: null`. |
+| S25-CA-04 | **2 regresiones aprobadas**, compartidas con CA-01. Ambos errores de introspección conservaron el código y mensaje público de F01/S31, con `extensions.code` como única extensión. No hubo eco del documento ni del valor sintético, sugerencias o trazas. |
+| S25-CA-05 | **Descubrimiento verificado.** Vitest listó `tests/integration/s25-introspeccion.test.ts` en `seguridad` y `tests/resolvers/s25-introspeccion.test.ts` en `seguridad-graphql`. `npm run test:seguridad -- s25-` ejecutó los dos archivos con el mismo resultado RED. |
+
+Las regresiones existentes aprobaron **36 de 36** en 6 archivos, con código `0`:
+
+```sh
+env -u TEST_DATABASE_URL npm exec -- vitest run --project unitarios --project resolvers --project http \
+  tests/integration/f01-endpoint.test.ts tests/unit/s27-profundidad.test.ts \
+  tests/resolvers/s27-profundidad.test.ts tests/integration/s27-profundidad.test.ts \
+  tests/integration/s28-costo.test.ts tests/unit/s31-errores.test.ts \
+  tests/integration/s31-errores-seguros.test.ts
+```
+
+Pasaron `npm run typecheck`, `openspec validate --all --strict` y `git diff --check`. Los cambios se limitan a los dos archivos de pruebas nuevos y este registro.
 
 ## 2. GREEN
 
