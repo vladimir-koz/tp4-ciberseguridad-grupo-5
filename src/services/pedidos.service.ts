@@ -33,7 +33,7 @@ export class ErrorValidacionPedido extends Error {}
 /** F05 — Cabecera de un pedido para el seguimiento; los ítems y la mesa se leen por campo. */
 export async function obtener(id: number): Promise<PedidoCabecera | null> {
   const { rows } = await db.query<PedidoCabecera>(
-    'SELECT id, mesa_id, estado, total, creado_en FROM pedidos WHERE id = $1',
+    'SELECT id, mesa_id, cliente, estado, total, creado_en FROM pedidos WHERE id = $1',
     [id],
   );
   return rows[0] ?? null;
@@ -50,7 +50,7 @@ export interface FiltrosCola {
 /** F06 — Pedidos que cumplen los filtros, por orden de llegada y con la página aplicada después de filtrar. */
 export async function listarParaPersonal({ mesaId, estado, limit, offset }: FiltrosCola): Promise<PedidoCabecera[]> {
   const { rows } = await db.query<PedidoCabecera>(
-    `SELECT id, mesa_id, estado, total, creado_en
+    `SELECT id, mesa_id, cliente, estado, total, creado_en
        FROM pedidos
       WHERE ($1::integer IS NULL OR mesa_id = $1)
         AND ($2::text IS NULL OR estado = $2)
@@ -73,7 +73,7 @@ export async function cambiarEstadoAtomico(id: number, destino: string): Promise
     const { rows } = await db.query<PedidoCabecera>(
       `UPDATE pedidos SET estado = $1
         WHERE id = $2 AND estado = $3
-       RETURNING id, mesa_id, estado, total, creado_en`,
+       RETURNING id, mesa_id, cliente, estado, total, creado_en`,
       [destino, id, origen],
     );
     if (rows[0]) return rows[0];
@@ -143,7 +143,7 @@ export async function crearPedido(entrada: AltaPedidoValidada): Promise<PedidoPr
     const { rows: [cabecera] } = await conexion.query<PedidoCabecera>(
       `INSERT INTO pedidos (mesa, mesa_id, retiro_confirmado, cliente, estado, total)
        VALUES ($1, $2, $3, $4, 'abierto', $5)
-       RETURNING id, mesa_id, estado, total, creado_en`,
+       RETURNING id, mesa_id, cliente, estado, total, creado_en`,
       [mesa ? String(mesa.numero) : null, mesa?.id ?? null, mesa === null, entrada.cliente ?? null, importes.total],
     );
     const itemsVenta: PedidoItemPersistido[] = [];

@@ -71,6 +71,8 @@ input NuevoPedidoInput {
 type Mesa {
   id: ID!
   numero: Int!
+  "Solo ADMIN, BARISTA o MOZO."
+  pedidos(estado: EstadoPedido, limit: Int, offset: Int): [Pedido!]
 }
 
 type ItemPedido {
@@ -86,6 +88,8 @@ type Pedido {
   items: [ItemPedido!]!
   total: Int!
   creadoEn: String!
+  "Contacto del cliente. Solo ADMIN, BARISTA o MOZO."
+  cliente: String
 }
 
 type Mutation {

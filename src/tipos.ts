@@ -101,6 +101,8 @@ export type PedidoItemPersistido = Omit<PedidoItem, 'producto_nombre'> & { produ
 
 export type PedidoCabecera = Pick<Pedido, 'id' | 'estado' | 'total' | 'creado_en'> & {
   mesa_id: number | null;
+  /** S30: contacto del cliente; solo lo entrega el resolver protegido de Pedido.cliente. */
+  cliente?: string | null;
 };
 
 export interface PedidoProyectable extends PedidoCabecera {

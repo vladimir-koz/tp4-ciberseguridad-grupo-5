@@ -1,4 +1,4 @@
-import { GraphQLError } from 'graphql';
+import { GraphQLError, type GraphQLResolveInfo } from 'graphql';
 import type { Rol, UsuarioSesion } from '../tipos';
 import type { ContextoGraphQL } from './contexto';
 
@@ -16,4 +16,20 @@ export function exigirRol(contexto: Pick<ContextoGraphQL, 'usuario'>, ...roles: 
     throw new GraphQLError('No tenés permisos para esta operación.', { extensions: { code: 'FORBIDDEN' } });
   }
   return usuario;
+}
+
+export const ROLES_PERSONAL = ['admin', 'barista', 'mozo'] as const satisfies readonly Rol[];
+
+/**
+ * S30 — Protege un resolver de campo sensible: controla el rol antes de
+ * invocarlo, así el resolver interno (y los servicios o loaders que use)
+ * nunca se ejecuta para quien no tiene permiso.
+ */
+export function soloPersonal<TPadre, TArgs, TResultado>(
+  resolver: (padre: TPadre, args: TArgs, contexto: ContextoGraphQL, info: GraphQLResolveInfo) => TResultado,
+): (padre: TPadre, args: TArgs, contexto: ContextoGraphQL, info: GraphQLResolveInfo) => TResultado {
+  return (padre, args, contexto, info) => {
+    exigirRol(contexto, ...ROLES_PERSONAL);
+    return resolver(padre, args, contexto, info);
+  };
 }
