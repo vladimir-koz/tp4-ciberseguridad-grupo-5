@@ -16,13 +16,13 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 
 - [ ] 1.1 Confirmar sobre `dev` actualizado que S30, F06, F05 y F04 están integrados; revisar el servicio de mesas de F04 y los resolvers de `Pedido`, `ItemPedido` y `Mesa`. Si algo difiere del diseño, corregir esta spec en un commit propio antes de los tests. Agregar `dataloader@2.2.3` fijado (coordinando el lockfile) y verificar con `npm ls dataloader`.
 - [ ] 1.2 Escribir `tests/unit/f10-loaders.test.ts` con F10-CA-02 sobre las funciones de lote exportadas, con lecturas simuladas. Ejecutar y registrar el fallo real (`loaders.ts` inexistente).
-- [ ] 1.3 Escribir `tests/resolvers/f10-loaders.test.ts` con F10-CA-03 y F10-CA-04, usando contextos creados con `crearContexto` y loaders espiados. Adaptar al helper común los contextos armados a mano en pruebas anteriores, sin cambiar sus expectativas. Ejecutar y registrar el fallo real.
+- [ ] 1.3 Escribir `tests/resolvers/f10-loaders.test.ts` con F10-CA-03 y F10-CA-04, usando contextos con `loaders` propios y loaders espiados. Las pruebas anteriores con contextos armados a mano no se modifican: `loadersDe` crea los loaders si faltan. Ejecutar y registrar el fallo real.
 - [ ] 1.4 Escribir `tests/integration/f10-n-mas-uno.test.ts` con F10-CA-01 y F10-CA-05: 20 pedidos en 5 mesas con 3 ítems cada uno y un producto dado de baja; conteo con `vi.spyOn(pool, 'query')`. Ejecutar y registrar el fallo real con los conteos observados (por ejemplo 6 contra 101).
 
 ## 2. Implementación en verde
 
-- [ ] 2.1 Agregar las lecturas por lote parametrizadas (`listarItemsDePedidos`, `obtenerPorIds` de catálogo y de mesas, `listarPorMesas` con función de ventana). Verificar con `npm run check:security` que siguen parametrizadas.
-- [ ] 2.2 Implementar `src/graphql/loaders.ts` (`crearLoaders` y funciones de lote exportadas) y sumar `loaders` a `ContextoGraphQL` y `crearContexto`, sin `any`. Verificar que pasa `tests/unit/f10-loaders.test.ts`.
+- [ ] 2.1 Agregar las lecturas por lote parametrizadas (`listarItemsDePedidos`, `obtenerPorIds` de catálogo, `referenciasDePedidos` de mesas, `listarPorMesas` con función de ventana). Verificar con `npm run check:security` que siguen parametrizadas.
+- [ ] 2.2 Implementar `src/graphql/loaders.ts` (`crearLoaders` y funciones de lote exportadas) y sumar `loaders` a `ContextoGraphQL` y `crearContexto`, con `loadersDe` para contextos sin loaders, sin `any`. Verificar que pasa `tests/unit/f10-loaders.test.ts`.
 - [ ] 2.3 Cambiar los resolvers de `Pedido.items`, `ItemPedido.producto`, `Pedido.mesa` y `Mesa.pedidos` para usar los loaders, dejando `soloPersonal` antes de la carga. Verificar que pasan las pruebas de resolvers e integración de F10 sin modificar las de la fase roja, y registrar los conteos finales.
 
 ## 3. Verificación integrada
