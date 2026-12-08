@@ -46,3 +46,46 @@ type Query {
   producto(id: ID!): Producto
   variedades: [Variedad!]!
 }
+
+enum EstadoPedido {
+  PENDIENTE
+  EN_PREPARACION
+  LISTO
+  ENTREGADO
+  CANCELADO
+}
+
+input ItemPedidoInput {
+  productoId: ID!
+  cantidad: Int!
+}
+
+input NuevoPedidoInput {
+  mesaId: Int
+  cliente: String
+  items: [ItemPedidoInput!]!
+}
+
+type Mesa {
+  id: ID!
+  numero: Int!
+}
+
+type ItemPedido {
+  producto: Producto!
+  cantidad: Int!
+  subtotal: Int!
+}
+
+type Pedido {
+  id: ID!
+  mesa: Mesa
+  estado: EstadoPedido!
+  items: [ItemPedido!]!
+  total: Int!
+  creadoEn: String!
+}
+
+type Mutation {
+  crearPedido(input: NuevoPedidoInput!): Pedido!
+}

@@ -22,7 +22,9 @@ La ejecución futura sigue el orden de las secciones. Toda la batería RED, incl
 
 ## 1. Precondiciones
 
-- [ ] 1.1 Confirmar las integraciones F02/F03, los contratos de F05/F06 en `dev`, el mecanismo exacto de precios y el inventario y mapeo aprobados de mesas. Acordar el destino autorizado y el formato del diagnóstico de compatibilidad. Verificar `openspec validate f04-crear-pedido --strict` y la revisión de la spec antes de iniciar el RED.
+- [x] 1.1 Confirmar las integraciones F02/F03, los contratos de F05/F06 en `dev`, el mecanismo exacto de precios y el inventario y mapeo aprobados de mesas. Acordar el destino autorizado y el formato del diagnóstico de compatibilidad. Verificar `openspec validate f04-crear-pedido --strict` y la revisión de la spec antes de iniciar el RED.
+
+Cierre para GREEN del 8 de diciembre de 2026. El ajuste de diseño `1d61d83` y el RED `6c1ca053f23501ef9ce63880c036a32a62db2b7e` están registrados. Se confirmaron la revisión de las decisiones operativas, las integraciones F02/F03, `precioEnCentavos`, los contratos F05/F06 y la validación estricta de F04. El cierre habilita la verificación exclusivamente en PostgreSQL descartable con fixtures TP4 y diagnóstico agregado. La compatibilidad de volúmenes históricos reales queda fuera de este alcance.
 
 ### Propuesta de cierre de la precondición 1.1
 
@@ -95,15 +97,57 @@ Vitest salió con código `1`: 17 casos RED y 2 regresiones aprobadas de 19 caso
 
 ## 3. GREEN de migración y alta
 
-- [ ] 3.1 Implementar el relevamiento, la migración versionada y el esquema inicial equivalente. Separar los permisos de migración del rol operativo. Aplicar `NOT NULL` de fecha únicamente tras comprobar compatibilidad. Verificar F04-CA-08/12, el registro de versión después de confirmar y el rollback completo en la fixture con una fecha incompatible.
-- [ ] 3.2 Incorporar el SDL, Codegen, validación con Zod, mapeo de errores y resolvers de campo que usa el alta. Reutilizar el mapa de estados y las interfaces de proyección acordadas. Verificar F04-CA-03/04/06/11/13 con las mismas expectativas del RED.
-- [ ] 3.3 Implementar en el servicio de alta el cálculo exacto, validación de disponibilidad, persistencia transaccional y conservación del snapshot. Mantener la compatibilidad REST. Verificar F04-CA-01/02/05/07/08/09/10 con los mismos casos del RED y conservar el precio histórico aunque no sea representable en una lectura GraphQL.
+- [x] 3.1 Implementar el relevamiento, la migración versionada y el esquema inicial equivalente. Separar los permisos de migración del rol operativo. Aplicar `NOT NULL` de fecha únicamente tras comprobar compatibilidad. Verificar F04-CA-08/12, el registro de versión después de confirmar y el rollback completo en la fixture con una fecha incompatible.
+- [x] 3.2 Incorporar el SDL, Codegen, validación con Zod, mapeo de errores y resolvers de campo que usa el alta. Reutilizar el mapa de estados y las interfaces de proyección acordadas. Verificar F04-CA-03/04/06/11/13 con las mismas expectativas del RED.
+- [x] 3.3 Implementar en el servicio de alta el cálculo exacto, validación de disponibilidad, persistencia transaccional y conservación del snapshot. Mantener la compatibilidad REST. Verificar F04-CA-01/02/05/07/08/09/10 con los mismos casos del RED y conservar el precio histórico aunque no sea representable en una lectura GraphQL.
+
+### Evidencia GREEN del 8 de diciembre de 2026
+
+Base `6c1ca053f23501ef9ce63880c036a32a62db2b7e`. Se verificó primero la migración en clústeres PostgreSQL descartables con socket privado. F04-CA-08 conservó el historial TP4, incluidas las referencias ambiguas y los 21 ítems de la venta de fixture. F04-CA-12 produjo el diagnóstico agregado y bloqueó el DDL sin cambiar filas ni nulabilidad ante fechas incompatibles. La primera corrida de migración detectó que el rótulo de total del diagnóstico debía ser explícito. Se ajustó ese rótulo y ambos casos pasaron con las expectativas originales. El esquema inicial de Docker aplica la misma migración versionada después de provisionar el rol. El registro `001-f04-mesas` queda visible al confirmar la transacción.
+
+Para las suites HTTP se creó un P04 separado en PostgreSQL 16.15 mediante `tests/db/preparar.sql` y un rol de preparación propio. Se verificaron la marca de la base, el registro de versión y los pares `101/1` a `110/10` habilitados. La mesa ficticia `199/99` se provisionó deshabilitada. `origen_test_app` conservó permiso `SELECT` sobre `mesas` y careció de escritura sobre esa tabla y de permiso `CREATE` en el esquema. Los datos históricos reales no formaron parte de la verificación.
+
+El SDL agrega el alta y sus cuatro tipos de salida. Los resolvers comparten la proyección de cabecera, el mapa reversible, el subtotal persistido y la distinción entre retiro confirmado y mesa histórica sin resolver. La creación usa el mismo cliente durante toda la transacción `REPEATABLE READ` y conserva las filas de catálogo vigentes para calcular y proyectar la venta. En la primera corrida del alta, `FOR SHARE` sobre `mesas` exigió un permiso incompatible con el rol operativo. La lectura de mesa pasó a usar el snapshot transaccional sin bloqueo explícito ni cambios de permisos. La lectura de productos mantiene el bloqueo compartido y la escritura usa aritmética entera exacta con `precioEnCentavos`. La falla inyectada después del segundo ítem verificó el rollback completo.
+
+La batería final ejecutó los 19 casos RED intactos. Pasaron F04-CA-01 con total `17220`, F04-CA-07 con rollback, F04-CA-08/12 con la migración descartable, F04-CA-13 con la proyección compartida y F03-CA-03 con el subtotal histórico y el precio actual distinto.
 
 ## 4. Verificación integrada
 
-- [ ] 4.1 Ejecutar `npm run codegen` y comprobar dos generaciones equivalentes. Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Registrar F01/S27/S28/S29 y las regresiones TP4, incluido el ejemplo REST de $13.980.
-- [ ] 4.2 Ejecutar `npm run test:smoke:docker` en un proyecto aislado para el esquema nuevo y verificar la ruta de actualización con F04-CA-08/12 sobre datos de prueba. Registrar por separado los bloqueos de historial que deban resolverse antes de habilitar las lecturas F05/F06.
-- [ ] 4.3 Ejecutar `openspec validate f04-crear-pedido --strict` y `git diff --check`. Revisar cobertura de los trece CA, el registro RED anterior al GREEN y el alcance del diff.
+- [x] 4.1 Ejecutar `npm run codegen` y comprobar dos generaciones equivalentes. Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Registrar F01/S27/S28/S29 y las regresiones TP4, incluido el ejemplo REST de $13.980.
+- [x] 4.2 Ejecutar `npm run test:smoke:docker` en un proyecto aislado para el esquema nuevo y verificar la ruta de actualización con F04-CA-08/12 sobre datos de prueba. Registrar por separado los bloqueos de historial que deban resolverse antes de habilitar las lecturas F05/F06.
+- [x] 4.3 Ejecutar `openspec validate f04-crear-pedido --strict` y `git diff --check`. Revisar cobertura de los trece CA, el registro RED anterior al GREEN y el alcance del diff.
+
+### Resultados de la verificación
+
+Todas las validaciones siguientes terminaron con código de salida `0`.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm exec -- vitest run --project unitarios --project resolvers --project http tests/unit/f04-validacion.test.ts tests/resolvers/f04-proyeccion.test.ts tests/resolvers/f04-migracion.test.ts tests/integration/f04-crear-pedido.test.ts --reporter=verbose` | 19 aprobadas en 4 archivos. Incluye F03-CA-03. |
+| `npm run codegen`, dos ejecuciones | Generaciones idénticas. SHA-256 `510e823118e12be4be0faa605be1e4d880a57f1e2af7779de94eebdbd3fd066e`. |
+| `npm run typecheck` | Pasó. |
+| `npm test` | 163 aprobadas en 28 archivos. Incluye F01, S27, S28, S29 y el alta REST de $13.980. |
+| `npm run test:seguridad` | 86 aprobadas en 12 archivos. |
+| `npm run check:security` | 37 de 37 controles críticos aprobados. Avisos previos `AUTH-13` y `CFG-05`. |
+| `npm run test:smoke:docker` | 1 aprobada. El proyecto aislado inicializó la base con la migración y retiró sus contenedores, red y volumen. |
+| `openspec validate f04-crear-pedido --strict` y `git diff --check` | Pasaron. |
+
+Archivos modificados: `docker-compose.yml`, `docker/initdb/03-f04-mesas.sql`, `docker/migrations/001-f04-mesas.sql`, `tests/db/preparar.sql`, `codegen.ts`, `src/app.ts`, `src/catalogo.ts`, `src/tipos.ts`, `src/graphql/schema.graphql`, `src/graphql/generated/resolvers-types.ts`, `src/graphql/estado-pedido.ts`, `src/graphql/validaciones/pedidos.ts`, los resolvers `Mutation.ts`, `Pedido.ts`, `Mesa.ts` e `ItemPedido.ts`, los servicios `pedidos.service.ts`, `mesas.service.ts` e `importes-pedido.ts`, y este archivo.
+
+Queda pendiente el relevamiento de cualquier volumen histórico real antes de declarar compatibles sus lecturas. Una fecha inválida bloquea el refuerzo de esquema. Los importes incompatibles, estados desconocidos y referencias históricas pendientes se conservan y se reportan antes de habilitar las lecturas afectadas. Las operaciones de F05, F06, S30 y F10 siguen en sus cambios respectivos.
+
+### Reproducción de P04 para el equipo
+
+Los comandos completos están en la sección Testing del README. Se verificaron los dos recorridos con PostgreSQL 16.15 en clústeres descartables y una copia de trabajo sin `.env`, `.env.test` ni `node_modules`. `npm ci --no-audit --no-fund` terminó con código `0` usando un caché vacío y sin configuración privada de npm. Las suites recibieron `TEST_DATABASE_URL` desde la terminal.
+
+| Recorrido | Comandos y resultado |
+| --- | --- |
+| P04 nuevo | `psql -X -d postgres -f tests/db/preparar.sql` con el rol de preparación. Registró `001-f04-mesas`, cargó las diez mesas habilitadas y la mesa de prueba `199/99` deshabilitada. `npm test`: 163 aprobadas en 28 archivos. |
+| P04 anterior | Se creó desde `tests/db/preparar.sql` del SHA `6c1ca05` y se cargaron fixtures TP4 para las referencias `4` y `04`. `psql -X -d origen_test -f tests/db/actualizar-f04.sql` vinculó `4` a la mesa `104` y conservó `04` sin FK. La segunda ejecución conservó un solo registro de migración y la misma mesa deshabilitada. `npm test`: 163 aprobadas en 28 archivos. |
+
+Se comprobó en ambos destinos que `origen_test_app` puede leer `mesas`, carece de escritura en esa tabla y de `CREATE` en el esquema `public`. La migración y el alta de la fixture se ejecutaron con el rol de preparación. Las bases existentes quedaron fuera de esta verificación.
+
+F05 puede devolver su cabecera como `PedidoProyectable` y reutilizar `listarItems(id)`, `referenciaDePedido(id)` y los resolvers `Pedido`, `Mesa` e `ItemPedido`. Su búsqueda por ID y `NOT_FOUND` siguen bajo el contrato de F05. La cabecera `id, mesa_id, estado, total, creado_en` que retorna F06 cumple `PedidoCabecera` y admite los mismos resolvers. F06 puede usar `estadoDesdePersistido` y `estadoAPersistido` para sus filtros y transiciones y conserva sus propias reglas de autorización y transición. F04-CA-13 y F03-CA-03 pasaron en ambos recorridos: verifican la forma de cabecera compartida, el retiro confirmado frente a la mesa histórica pendiente y el subtotal exacto a partir del precio de venta persistido. Las operaciones propias de F05 y F06 quedan para su integración.
 
 ## Workflow follow-up
 

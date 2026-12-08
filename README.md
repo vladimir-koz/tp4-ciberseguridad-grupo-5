@@ -42,31 +42,96 @@ docker compose logs app
 ## Testing
 
 Usá Node.js 22.20 o superior dentro de la serie 22, o Node.js 24+, y ejecutá
-`npm ci`. Las suites de integración HTTP y seguridad usan PostgreSQL **16
-nativo**, en loopback, con su propia base y rol. Los unitarios y el proyecto
-reservado para tests de resolvers quedan separados de ese entorno.
+`npm ci --no-audit --no-fund` desde la raíz. Las suites HTTP y de seguridad
+usan PostgreSQL **16** en loopback. Las pruebas de migración de F04 también
+requieren `pg_config` apuntando a PostgreSQL 16, con `initdb`, `pg_ctl` y
+`psql` disponibles en su directorio de binarios. Vitest debe ejecutarse como
+usuario sin privilegios de sistema para que pueda iniciar sus clústeres temporales.
 
-Con PostgreSQL activo, ejecutá una vez el script de preparación como
-administrador de esa instancia. El ejemplo usa el rol de sistema `postgres`
-en Linux y el puerto nativo 5432. Si elegiste otro puerto, usá el mismo en
-`psql` y en la URL de prueba.
+### P04 nuevo con F04
+
+Con PostgreSQL 16 activo, elegí el puerto de la instancia de prueba y usá
+su rol de preparación autorizado. En Linux, este ejemplo usa el administrador
+local `postgres` y el puerto 5432. Ejecutá el bloque desde la raíz del repositorio.
 
 ```bash
-clave_pruebas=$(openssl rand -hex 24)
-sudo -u postgres env ORIGEN_TEST_DB_PASSWORD="$clave_pruebas" \
-  psql -X -p 5432 -d postgres -f tests/db/preparar.sql &&
-(umask 077; printf 'TEST_DATABASE_URL=postgresql://origen_test_app:%s@127.0.0.1:5432/origen_test\n' "$clave_pruebas" > .env.test)
-unset clave_pruebas
+puerto_p04=5432
+export ORIGEN_TEST_DB_PASSWORD=$(openssl rand -hex 24)
+sudo -u postgres env ORIGEN_TEST_DB_PASSWORD="$ORIGEN_TEST_DB_PASSWORD" \
+  psql -X -p "$puerto_p04" -d postgres -f tests/db/preparar.sql &&
+export TEST_DATABASE_URL="postgresql://origen_test_app:$ORIGEN_TEST_DB_PASSWORD@127.0.0.1:$puerto_p04/origen_test"
+unset ORIGEN_TEST_DB_PASSWORD
 ```
 
-El script reutiliza el esquema de la app y concede solo los permisos de
-datos necesarios. Si los nombres de la base o el rol ya existen, se detiene
-para preservar esos recursos. `.env.test` es local y se puede reemplazar por
-la variable de entorno `TEST_DATABASE_URL`. El banco de pruebas verifica
-el destino, limpia los fixtures por archivo y usa una carpeta temporal de
-uploads. Las suites HTTP que comparten esa base se serializan.
+El script crea la base dedicada `origen_test` y el rol `origen_test_app`, y
+aplica la migración F04. Si cualquiera de esos nombres ya existe en la
+instancia, se detiene. La variable exportada basta para ejecutar los tests
+desde la misma terminal. Vitest también puede leer una URL propia desde
+`.env.test`, si se prefiere conservarla localmente.
 
-Desde el host, con la base de pruebas activa:
+### Actualizar un P04 existente a F04
+
+Confirmá que tenés autorización para actualizar esa base dedicada de pruebas.
+Conservá sus credenciales y el mismo `TEST_DATABASE_URL` o `.env.test`.
+Desde la raíz del repositorio, ejecutá la migración con el rol de preparación.
+
+```bash
+puerto_p04=5432
+p04_admin=(sudo -u postgres psql -X -p "$puerto_p04")
+"${p04_admin[@]}" -d origen_test -f tests/db/actualizar-f04.sql
+```
+
+El mismo script se invoca al preparar un P04 nuevo. Verifica PostgreSQL 16,
+la marca de P04 y el rol de pruebas antes de aplicar cambios. Reutiliza
+la reserva de las suites HTTP y solo aplica `001-f04-mesas` si aún falta en
+el registro de migraciones. Conserva las filas del TP4 y se detiene ante
+fechas incompatibles. El inventario habilitado es `101/1` a `110/10`. El
+script agrega la mesa `199/99` deshabilitada como fixture, o verifica que la
+fila existente conserva esos atributos. El rol operativo mantiene el acceso
+DML a las tablas de fixtures y el uso de sus secuencias. Sobre `mesas` solo
+recibe `SELECT` y conserva la restricción de DDL.
+
+### Instancia descartable para reproducir cualquiera de los recorridos
+
+Si necesitás aislarte del PostgreSQL existente, podés iniciar un clúster
+nativo temporal de la misma versión. Verificá que el puerto elegido esté libre.
+El siguiente ejemplo usa un socket privado para el rol de preparación y
+SCRAM para la conexión TCP del rol de pruebas.
+
+```bash
+puerto_p04=55404
+ss -ltn
+p04_temporal=$(mktemp -d)
+bin_pg16=$(pg_config --bindir)
+"$bin_pg16/initdb" -D "$p04_temporal/datos" -U preparador \
+  --auth-local=trust --auth-host=scram-sha-256 --encoding=UTF8 --no-locale
+"$bin_pg16/pg_ctl" -D "$p04_temporal/datos" -l "$p04_temporal/postgres.log" \
+  -o "-h 127.0.0.1 -p $puerto_p04 -k $p04_temporal" -w start
+p04_admin=(psql -X -h "$p04_temporal" -p "$puerto_p04" -U preparador)
+```
+
+Para un P04 nuevo en esa instancia, usá este bloque en lugar del que invoca
+`sudo`.
+
+```bash
+export ORIGEN_TEST_DB_PASSWORD=$(openssl rand -hex 24)
+"${p04_admin[@]}" -d postgres -f tests/db/preparar.sql &&
+export TEST_DATABASE_URL="postgresql://origen_test_app:$ORIGEN_TEST_DB_PASSWORD@127.0.0.1:$puerto_p04/origen_test"
+unset ORIGEN_TEST_DB_PASSWORD
+```
+
+Para un P04 anterior que ya exista en la instancia, conservá la URL del rol
+operativo y ejecutá la actualización con ese mismo `p04_admin`.
+
+```bash
+"${p04_admin[@]}" -d origen_test -f tests/db/actualizar-f04.sql
+```
+
+### Ejecutar las pruebas
+
+Con el P04 preparado o actualizado, el banco verifica el destino, serializa
+las suites HTTP y limpia sus datos de prueba por archivo. Las suites crean
+su propio directorio temporal de uploads.
 
 ```bash
 npm test
@@ -80,6 +145,9 @@ también las regresiones de seguridad en una sola corrida, usá
 `npm run test:todo`. La configuración de Vitest distingue los casos nuevos
 en `tests/unit/`, `tests/resolvers/` y `tests/integration/`. El entorno
 Docker de desarrollo conserva su base y sus credenciales.
+
+Si usaste el clúster descartable, cerralo al terminar con
+`"$bin_pg16/pg_ctl" -D "$p04_temporal/datos" -w stop -m fast`.
 
 ## Desarrollo con OpenSpec
 

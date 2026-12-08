@@ -1,6 +1,11 @@
 import * as db from '../db';
-import { calcularPrecio } from '../catalogo';
-import type { Pedido, PedidoConItems, PedidoItem, Producto } from '../tipos';
+import { calcularPrecio, precioEnCentavos } from '../catalogo';
+import type { AltaPedidoValidada } from '../graphql/validaciones/pedidos';
+import type {
+  MesaPersistida, Pedido, PedidoCabecera, PedidoConItems, PedidoItem, PedidoItemPersistido, PedidoProyectable,
+  Producto, ReferenciaMesaPedido,
+} from '../tipos';
+import { pesosComoInt } from './importes-pedido';
 
 /** Un renglón del pedido, tal como llega en el cuerpo de la petición. */
 export interface ItemPedido {
@@ -23,6 +28,93 @@ const MAX_CANTIDAD = 100;
 const MAX_ID = 2147483647;
 
 export class ErrorValidacionPedido extends Error {}
+
+export async function listarItems(pedidoId: Id): Promise<PedidoItemPersistido[]> {
+  const { rows } = await db.query<PedidoItemPersistido>(
+    `SELECT id, pedido_id, producto_id, cantidad, precio_unitario
+       FROM pedido_items WHERE pedido_id = $1 ORDER BY id`,
+    [pedidoId],
+  );
+  return rows;
+}
+
+const precioUnitarioMaximo = 9_999_999_999n;
+const mensajeImporteInvalido = 'Los importes del pedido no se pueden representar en pesos enteros.';
+
+function calcularImportes(items: AltaPedidoValidada['items'], productos: Map<number, Producto>) {
+  let total = 0n;
+  const venta = items.map(({ productoId, cantidad }) => {
+    const producto = productos.get(productoId);
+    if (!producto) throw new ErrorValidacionPedido('Uno de los productos del pedido no está disponible.');
+
+    const centavos = BigInt(precioEnCentavos(producto));
+    if (centavos < 0n || centavos > precioUnitarioMaximo) throw new RangeError('Precio unitario fuera del rango persistible.');
+    const subtotal = centavos * BigInt(cantidad);
+    pesosComoInt(subtotal);
+    total += subtotal;
+    const precioUnitario = `${centavos / 100n}.${String(centavos % 100n).padStart(2, '0')}`;
+    return { producto, cantidad, precioUnitario, precio: Number(centavos) / 100 };
+  });
+  return { venta, total: pesosComoInt(total) };
+}
+
+/** Alta GraphQL sobre argumentos ya validados y una vista consistente de la venta. */
+export async function crearPedido(entrada: AltaPedidoValidada): Promise<PedidoProyectable> {
+  const conexion = await db.pool.connect();
+  let descartarConexion = false;
+  try {
+    await conexion.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
+    let referenciaVenta: ReferenciaMesaPedido = { tipo: 'retiro' };
+    if (entrada.mesaId != null) {
+      const { rows: [mesa] } = await conexion.query<MesaPersistida>(
+        'SELECT id, numero FROM mesas WHERE id = $1 AND habilitada', [entrada.mesaId],
+      );
+      if (!mesa) throw new ErrorValidacionPedido('La mesa indicada no está disponible.');
+      referenciaVenta = { tipo: 'mesa', mesa };
+    }
+
+    const ids = [...new Set(entrada.items.map(({ productoId }) => productoId))];
+    const { rows } = await conexion.query<Producto>(
+      'SELECT * FROM productos WHERE id = ANY($1::integer[]) AND activo ORDER BY id FOR SHARE', [ids],
+    );
+    let importes: ReturnType<typeof calcularImportes>;
+    try {
+      importes = calcularImportes(entrada.items, new Map(rows.map(producto => [producto.id, producto])));
+    } catch (error) {
+      if (error instanceof RangeError) throw new ErrorValidacionPedido(mensajeImporteInvalido);
+      throw error;
+    }
+
+    const mesa = referenciaVenta.tipo === 'mesa' ? referenciaVenta.mesa : null;
+    const { rows: [cabecera] } = await conexion.query<PedidoCabecera>(
+      `INSERT INTO pedidos (mesa, mesa_id, retiro_confirmado, cliente, estado, total)
+       VALUES ($1, $2, $3, $4, 'abierto', $5)
+       RETURNING id, mesa_id, estado, total, creado_en`,
+      [mesa ? String(mesa.numero) : null, mesa?.id ?? null, mesa === null, entrada.cliente ?? null, importes.total],
+    );
+    const itemsVenta: PedidoItemPersistido[] = [];
+    for (const { producto, cantidad, precioUnitario, precio } of importes.venta) {
+      const { rows: [item] } = await conexion.query<PedidoItemPersistido>(
+        `INSERT INTO pedido_items (pedido_id, producto_id, cantidad, precio_unitario)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, pedido_id, producto_id, cantidad, precio_unitario`,
+        [cabecera.id, producto.id, cantidad, precioUnitario],
+      );
+      itemsVenta.push({ ...item, productoVenta: { ...producto, precio } });
+    }
+    await conexion.query('COMMIT');
+    return { ...cabecera, itemsVenta, referenciaVenta };
+  } catch (error) {
+    try {
+      await conexion.query('ROLLBACK');
+    } catch {
+      descartarConexion = true;
+    }
+    throw error;
+  } finally {
+    conexion.release(descartarConexion);
+  }
+}
 
 function esObjeto(valor: unknown): valor is Record<string, unknown> {
   return typeof valor === 'object' && valor !== null && !Array.isArray(valor);
@@ -87,8 +179,9 @@ export async function crear(datos: unknown): Promise<PedidoConItems | null> {
   }
 
   const { rows } = await db.query<Pedido>(
-    `INSERT INTO pedidos (mesa, cliente, estado, total)
-     VALUES ($1, $2, 'abierto', $3)
+    `INSERT INTO pedidos (mesa, cliente, estado, total, mesa_id)
+     VALUES ($1, $2, 'abierto', $3,
+       (SELECT id FROM mesas WHERE numero::text = $1::text COLLATE "C" AND habilitada))
      RETURNING *`,
     [mesa, cliente, total]
   );

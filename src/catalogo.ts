@@ -106,7 +106,7 @@ export function calcularPrecio(producto: CoeficientesPrecio): number {
   return gramos * precioPorGramo + precioBase;
 }
 
-function aCentavos(importe: Numerico): number {
+export function aCentavos(importe: Numerico): number {
   const decimal = String(importe).match(/^(-?)(\d+)(?:\.(\d{1,2}))?$/);
   if (!decimal) throw new RangeError('El coeficiente de precio debe tener hasta dos decimales.');
 
