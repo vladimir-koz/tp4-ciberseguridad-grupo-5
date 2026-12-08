@@ -2,8 +2,11 @@ import { GraphQLError } from 'graphql';
 import type { Rol, UsuarioSesion } from '../tipos';
 import type { ContextoGraphQL } from './contexto';
 
-/** Autoriza con la identidad vigente al ejecutar el resolver. */
-export function exigirRol(contexto: ContextoGraphQL, ...roles: Rol[]): UsuarioSesion {
+/**
+ * Lee la identidad vigente y exige alguno de los roles indicados.
+ * Se llama al principio del resolver, antes de validar argumentos o leer la base.
+ */
+export function exigirRol(contexto: Pick<ContextoGraphQL, 'usuario'>, ...roles: Rol[]): UsuarioSesion {
   const usuario = contexto.usuario;
   if (!usuario) {
     throw new GraphQLError('Necesitás iniciar sesión.', { extensions: { code: 'UNAUTHENTICATED' } });

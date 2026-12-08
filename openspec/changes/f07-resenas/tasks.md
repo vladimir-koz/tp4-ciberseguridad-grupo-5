@@ -126,3 +126,35 @@ La suite del resolver F05 se detenía antes de ejecutar casos. Al importar `Quer
 | `git diff --check`, `git diff --cached --check` y `git diff HEAD --check` | Correctos. El índice previo y el merge en curso se conservaron. |
 
 Las comprobaciones no detectaron incompatibilidades adicionales.
+
+## Integración de F06 con F05 y F07 — 2026-12-08
+
+Se inició el merge de `origin/dev` (`15d3834884f4785170015027c55e5fe840431ebe`, PR #59) sobre `feat/f07-implementacion` (`b7115c3f96cf43879ececf017d3644d99bb79623`). Se resolvieron los cuatro conflictos en el guarda de autorización, las dos raíces de resolvers y el SDL. La comparación del SDL contra ambos padres confirmó que se conservaron las firmas, tipos y nulabilidad, incluidas la consulta de seguimiento de F05, la cola y transición de F06 y las tres operaciones de F07.
+
+`src/graphql/autorizacion.ts` conserva una única función `exigirRol(contexto: Pick<ContextoGraphQL, 'usuario'>, ...roles: Rol[]): UsuarioSesion`. Este tipo admite el contexto completo y el contexto mínimo que provee identidad. Cada llamada lee `contexto.usuario` y mantiene los códigos y mensajes de ambos contratos. Las suites F05 y F06 de resolvers pasaron con sus mocks existentes y sin exportar `TEST_DATABASE_URL` en la terminal. Se conservaron las expectativas y las especificaciones de F05, F06 y F07.
+
+### Estado de P04 y comprobación de la migración
+
+En `127.0.0.1:5434` se confirmó PostgreSQL 16.15, la marca de P04, la fixture F04, el rol operativo restringido y cero pedidos con estados incompatibles. La restricción validada de F06 todavía no está presente en ese destino. El rol operativo carece de acceso al registro de migraciones y `sudo -n` solicitó autenticación interactiva para el rol de preparación. La actualización del P04 habitual queda pendiente con el siguiente comando aprobado, desde la raíz del repositorio.
+
+```bash
+sudo -u postgres psql -X -p 5434 -d origen_test -f tests/db/actualizar-f06.sql
+```
+
+En un clúster descartable PostgreSQL 16 con F04 se ejecutó dos veces el script aprobado `tests/db/actualizar-f06.sql` con el rol de preparación. Se confirmó el registro único de `002-f06-estados`, la restricción validada y los permisos acotados del rol operativo. Los 151 casos de F05, F06 y F07 pasaron juntos en ese destino migrado. Se cerró y retiró el clúster descartable.
+
+### Resultados
+
+| Verificación | Resultado |
+| --- | --- |
+| `env -u TEST_DATABASE_URL npx --no-install vitest run --project resolvers tests/resolvers/f05-seguimiento.test.ts tests/resolvers/f06-cola.test.ts` | 21 de 21 aprobadas. |
+| `npm run codegen` (dos ejecuciones) y `npm run typecheck` | Correctos. SHA-256 estable de Codegen `684a9c7adeaad962145148cd86f52c0981732fb5179c9a682a3d985921ca42a9`. |
+| `npm test` en P04 habitual | 392 aprobadas en 53 archivos, incluidas 26 de F05, 43 de F06 y 82 de F07. Incluye la prueba F06 de migración sobre un clúster de prueba propio. |
+| `npm run test:seguridad` en P04 habitual | 246 aprobadas en 29 archivos. |
+| `npm test -- f05- f06- f07-` en el P04 descartable actualizado | 151 aprobadas en 12 archivos. |
+| `npm run test:smoke:docker` | 1 aprobada con base nueva, puerto efímero y proyecto aislado. Se retiraron los contenedores, la red y el volumen de prueba. |
+| `npm run check:security` | 37 de 37 controles críticos aprobados. Siguen las recomendaciones previas AUTH-13 y CFG-05. |
+| `openspec validate --all --strict` | 13 elementos válidos. |
+| `git diff --check`, `git diff --cached --check` y `git diff HEAD --check` | Correctos. |
+
+Las suites indicadas terminaron con cero fallos y cero omisiones. El merge quedó resuelto en el índice y abierto para revisión y commit manual.

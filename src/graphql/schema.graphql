@@ -53,6 +53,7 @@ type Query {
   productos(filtro: FiltroProductos, limit: Int, offset: Int): [Producto!]!
   producto(id: ID!): Producto
   pedido(id: ID!): Pedido
+  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int, offset: Int): [Pedido!]!
   variedades: [Variedad!]!
   resenas(limit: Int, offset: Int): [Resena!]!
 }
@@ -100,6 +101,7 @@ type Mutation {
   login(usuario: String!, contrasena: String!): Usuario!
   logout: Boolean!
   crearPedido(input: NuevoPedidoInput!): Pedido!
+  cambiarEstadoPedido(id: ID!, estado: EstadoPedido!): Pedido!
   crearResena(texto: String!, puntaje: Int!): Resena!
   eliminarResena(id: ID!): Boolean!
 }

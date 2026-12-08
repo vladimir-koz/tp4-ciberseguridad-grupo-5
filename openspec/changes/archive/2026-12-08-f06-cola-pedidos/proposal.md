@@ -26,8 +26,8 @@ Ninguna. El seguimiento público (`seguimiento-pedidos`, F05) y los límites de 
 ## Impact
 
 - SDL: `Query.pedidos` y `Mutation.cambiarEstadoPedido`. Reutiliza `Pedido` y `EstadoPedido` de F04/F05.
-- Código: `src/services/pedidos.service.ts` (`listar` con filtros y página, `cambiarEstado` condicional), nuevo `src/services/estados-pedido.ts` (transiciones y mapa), nuevo `src/graphql/autorizacion.ts` (`exigirRol`), validadores en `src/graphql/validaciones/pedidos.ts`, `Query.ts` y `Mutation.ts`.
+- Código: `src/services/pedidos.service.ts` (`listarParaPersonal` con filtros y página, `cambiarEstadoAtomico` condicional), nuevo `src/services/estados-pedido.ts` (transiciones; el mapa de estados es el de F04), nuevo `src/graphql/autorizacion.ts` (`exigirRol`), validadores en `src/graphql/validaciones/pedidos.ts`, `Query.ts` y `Mutation.ts`.
 - Datos: migración que releva los estados y agrega una restricción `CHECK`, dentro del mecanismo de migraciones que introduce F04.
-- REST: `listar` y `cambiarEstado` siguen sirviendo a las rutas REST hasta C08 con firmas compatibles. La falta de autorización de esas rutas es un hallazgo previo a esta migración, informado aparte.
+- REST: `listar` y `cambiarEstado` quedan sin cambios para las rutas REST hasta C08. La falta de autorización de esas rutas es un hallazgo previo a esta migración, informado aparte.
 - Pruebas: unitarios, resolvers con contextos de anónimo, cliente, mozo, barista y admin, e integración con PostgreSQL de test (filtros, concurrencia, migración y frontera HTTP). Migra los casos TP4 de listado, cambio de estado y filtro de mesa con SQL.
 - Dependencias: F05 integrado (lectura de `Pedido`) y F08 para la sesión por GraphQL en la prueba HTTP. Sin paquetes nuevos.

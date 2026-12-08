@@ -5,6 +5,7 @@ import type {
   MesaPersistida, Pedido, PedidoCabecera, PedidoConItems, PedidoItem, PedidoItemPersistido, PedidoProyectable,
   Producto, ReferenciaMesaPedido,
 } from '../tipos';
+import { ErrorTransicionPedido, origenPermitido } from './estados-pedido';
 import { pesosComoInt } from './importes-pedido';
 
 /** Un renglón del pedido, tal como llega en el cuerpo de la petición. */
@@ -36,6 +37,50 @@ export async function obtener(id: number): Promise<PedidoCabecera | null> {
     [id],
   );
   return rows[0] ?? null;
+}
+
+/** F06 — Filtros de la cola del personal; `estado` en el vocabulario persistido. */
+export interface FiltrosCola {
+  mesaId?: number;
+  estado?: string;
+  limit: number;
+  offset: number;
+}
+
+/** F06 — Pedidos que cumplen los filtros, por orden de llegada y con la página aplicada después de filtrar. */
+export async function listarParaPersonal({ mesaId, estado, limit, offset }: FiltrosCola): Promise<PedidoCabecera[]> {
+  const { rows } = await db.query<PedidoCabecera>(
+    `SELECT id, mesa_id, estado, total, creado_en
+       FROM pedidos
+      WHERE ($1::integer IS NULL OR mesa_id = $1)
+        AND ($2::text IS NULL OR estado = $2)
+      ORDER BY id
+      LIMIT $3 OFFSET $4`,
+    [mesaId ?? null, estado ?? null, limit, offset],
+  );
+  return rows;
+}
+
+/**
+ * F06 — Cambio de estado en una sola sentencia condicionada al único origen
+ * permitido: entre cambios simultáneos solo prospera uno compatible.
+ * Devuelve null si el pedido no existe y lanza ErrorTransicionPedido si la
+ * transición no está permitida desde su estado actual.
+ */
+export async function cambiarEstadoAtomico(id: number, destino: string): Promise<PedidoCabecera | null> {
+  const origen = origenPermitido(destino);
+  if (origen) {
+    const { rows } = await db.query<PedidoCabecera>(
+      `UPDATE pedidos SET estado = $1
+        WHERE id = $2 AND estado = $3
+       RETURNING id, mesa_id, estado, total, creado_en`,
+      [destino, id, origen],
+    );
+    if (rows[0]) return rows[0];
+  }
+  const { rows: existentes } = await db.query('SELECT 1 FROM pedidos WHERE id = $1', [id]);
+  if (!existentes[0]) return null;
+  throw new ErrorTransicionPedido();
 }
 
 export async function listarItems(pedidoId: Id): Promise<PedidoItemPersistido[]> {

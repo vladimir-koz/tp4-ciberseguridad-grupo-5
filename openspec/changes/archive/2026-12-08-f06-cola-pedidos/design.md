@@ -8,7 +8,8 @@ Estado verificado en `dev` (`5f548f8`):
 - `src/routes/pedidos.routes.ts`: `GET /api/pedidos` y `PATCH /api/pedidos/:id/estado` **no exigen sesión ni rol** (solo pasan por `verificarCsrf`). El panel (`admin.js`) usa los valores `abierto/preparando/listo/entregado`.
 - `pedidos.estado` es `TEXT NOT NULL DEFAULT 'abierto'`, sin restricción de valores.
 - `src/middleware/auth.ts::requiereRol` resuelve roles para Express; GraphQL no tiene todavía un helper equivalente. El contexto de F01 expone `usuario: UsuarioSesion | null`.
-- S28 provee `leerPaginacion` y rechaza antes de ejecutar los rangos inválidos. F05 lee `Pedido` con resolvers de campo y comparte el mapa de estados.
+- S28 provee `leerPaginacion` y rechaza antes de ejecutar los rangos inválidos. F05 lee `Pedido` con resolvers de campo.
+- F04 dejó el mapa de estados en `src/graphql/estado-pedido.ts` (`estadoDesdePersistido`, `estadoAPersistido`; un valor desconocido lanza un error sin código público). Su migración `001-f04-mesas.sql` solo **informa** estados desconocidos; no restringe la columna.
 
 La motivación está en [proposal.md](proposal.md) y el contrato en la [spec](specs/cola-pedidos/spec.md).
 
@@ -60,15 +61,16 @@ mutation CambiarEstadoPedido($id: ID!, $estado: EstadoPedido!) {
 
 ### Máquina de estados: `src/services/estados-pedido.ts`
 
-Módulo puro, sin dependencias de GraphQL:
+Módulo puro, sin dependencias de GraphQL, en el vocabulario persistido. La traducción al enum se reutiliza de `src/graphql/estado-pedido.ts` (F04), sin duplicarla:
 
-- `ESTADOS_PERSISTIDOS = ['abierto', 'preparando', 'listo', 'entregado', 'cancelado']`, con traducción en ambos sentidos al enum. Un valor fuera del mapa lanza un error interno (sin código público). Si F04/F05 ya crearon el mapa, se mueve acá o se reutiliza, sin duplicarlo.
-- `origenPermitido(destino)`: cada destino válido tiene **un único** origen: `EN_PREPARACION ← PENDIENTE`, `LISTO ← EN_PREPARACION`, `ENTREGADO ← LISTO`, `CANCELADO ← PENDIENTE`. `PENDIENTE` no tiene origen.
+- `ESTADOS_PERSISTIDOS = ['abierto', 'preparando', 'listo', 'entregado', 'cancelado']`.
+- `origenPermitido(destino)`: cada destino válido tiene **un único** origen: `preparando ← abierto`, `listo ← preparando`, `entregado ← listo`, `cancelado ← abierto`. `abierto` no tiene origen.
 - `esTransicionValida(actual, destino)` = `origenPermitido(destino) === actual`.
+- `ErrorTransicionPedido`, que el resolver traduce a `BAD_USER_INPUT`.
 
 ### Escritura atómica
 
-Como cada destino tiene un solo origen, el cambio se resuelve con una sentencia sin lectura previa:
+Como cada destino tiene un solo origen, `cambiarEstadoAtomico(id, destino)` resuelve el cambio con una sentencia sin lectura previa:
 
 ```sql
 UPDATE pedidos SET estado = $destino
@@ -85,11 +87,11 @@ PostgreSQL bloquea la fila durante el `UPDATE`; el segundo cambio simultáneo re
 
 ### Lista
 
-`listar({ mesaId, estado, limit, offset })` arma `WHERE` con parámetros (`mesa_id = $n`, `estado = $n` con el valor persistido), `ORDER BY id ASC` y `LIMIT/OFFSET` con los valores de `leerPaginacion`. `mesaId` es `Int` de GraphQL; un valor no entero o un texto llega rechazado por la coerción de GraphQL (`BAD_USER_INPUT`), y un entero fuera de rango (≤ 0) se valida con Zod en el resolver. Una mesa sin pedidos devuelve `[]`.
+`listarParaPersonal({ mesaId, estado, limit, offset })` arma `WHERE` con parámetros (`mesa_id = $n`, `estado = $n` con el valor persistido), `ORDER BY id ASC` y `LIMIT/OFFSET` con los valores de `leerPaginacion`. `mesaId` es `Int` de GraphQL; un valor no entero o un texto llega rechazado por la coerción de GraphQL (`BAD_USER_INPUT`), y un entero fuera de rango (≤ 0) se valida con Zod en el resolver. Una mesa sin pedidos devuelve `[]`.
 
 **Orden ascendente (de llegada).** La cola se atiende por orden de llegada y, con página de 20, un orden descendente ocultaría los pendientes más viejos. El panel (C05), que muestra «últimos pedidos», puede necesitar el orden inverso: a acordar con Vladimir, por ejemplo con un argumento opcional de orden en un cambio posterior.
 
-**Compatibilidad REST.** `listar(mesa?)` y `cambiarEstado(id, estado)` mantienen una variante compatible para las rutas REST hasta C08, con las mismas firmas y resultados que hoy.
+**Compatibilidad REST.** Las funciones nuevas se llaman `listarParaPersonal` y `cambiarEstadoAtomico(id, destino)`. `listar(mesa?)` y `cambiarEstado(id, estado)` quedan sin cambios para las rutas REST hasta C08.
 
 ### Migración de estados
 
@@ -112,7 +114,7 @@ Todo en una transacción. No se inventan estados para filas desconocidas: si apa
 | Pedido inexistente (autorizado) | `NOT_FOUND` | «No se encontró el pedido.» (F05) |
 | Estado persistido desconocido o fallo de base | `INTERNAL_SERVER_ERROR` | Mensaje genérico de F01 |
 
-`cambiarEstadoPedido` devuelve `Pedido!`, así que un error deja `data: null`. En `pedidos` el error deja `data.pedidos: null`.
+`cambiarEstadoPedido` devuelve `Pedido!` y `pedidos` devuelve `[Pedido!]!` (SDL de la consigna): en ambos, un error se propaga a la raíz y deja `data: null`.
 
 ### Estrategia de pruebas
 
@@ -121,7 +123,8 @@ Todo en una transacción. No se inventan estados para filas desconocidas: si apa
 | F06-CA-02, F06-CA-06 (mapa) | `tests/unit/f06-estados.test.ts` | Unitario | `test.each` con las 25 combinaciones y el mapa en ambos sentidos. |
 | F06-CA-03, F06-CA-04, F06-CA-07 | `tests/resolvers/f06-cola.test.ts` | Resolvers | Fábrica con contextos de anónimo, cliente, mozo, barista y admin; servicios espiados. |
 | `exigirRol` | `tests/unit/f06-autorizacion.test.ts` | Unitario | Helper de roles, como pide la consigna. Se nombra con F06-CA-04 y F06-CA-07. |
-| F06-CA-01, F06-CA-05, F06-CA-06 (migración), F06-CA-08 | `tests/integration/f06-cola.test.ts` | Integración | PostgreSQL de test: filtros y orden, concurrencia con `Promise.all` en 10 repeticiones, migración sobre esquemas temporales y recorrido HTTP con sesión. |
+| F06-CA-01, F06-CA-05, F06-CA-08 | `tests/integration/f06-cola.test.ts` | Integración | PostgreSQL de test: filtros y orden, concurrencia con `Promise.all` en 10 repeticiones y recorrido HTTP con sesión. |
+| F06-CA-06 (migración) | `tests/integration/f06-migracion-estados.test.ts` | Integración | Clúster PostgreSQL descartable (`initdb`/`pg_ctl` de `pg_config --bindir`) con DDL propio: el rol de test no puede alterar tablas. Escucha solo en `127.0.0.1` con puerto efímero y contraseña SCRAM aleatoria, para que funcione en Linux y en Windows (a diferencia del socket Unix de F04-CA-08). |
 
 Casos TP4 migrados: `pedidos.test.ts` «GET /api/pedidos lista los pedidos» → F06-CA-01 con personal autorizado; «el estado de un pedido se puede actualizar» → F06-CA-08; `seguridad.test.ts` «el filtro por mesa NO se puede ampliar con SQL» → F06-CA-01 (texto de inyección como variable). Los tests REST se conservan hasta C08.
 

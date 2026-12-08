@@ -53,11 +53,18 @@ export type Mesa = {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  cambiarEstadoPedido: Pedido;
   crearPedido: Pedido;
   crearResena: Resena;
   eliminarResena: Scalars['Boolean']['output'];
   login: Usuario;
   logout: Scalars['Boolean']['output'];
+};
+
+
+export type MutationCambiarEstadoPedidoArgs = {
+  estado: EstadoPedido;
+  id: Scalars['ID']['input'];
 };
 
 
@@ -112,6 +119,7 @@ export type Producto = {
 export type Query = {
   __typename?: 'Query';
   pedido?: Maybe<Pedido>;
+  pedidos: Array<Pedido>;
   producto?: Maybe<Producto>;
   productos: Array<Producto>;
   resenas: Array<Resena>;
@@ -122,6 +130,14 @@ export type Query = {
 
 export type QueryPedidoArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryPedidosArgs = {
+  estado?: InputMaybe<EstadoPedido>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  mesaId?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
 
@@ -304,6 +320,7 @@ export type MesaResolvers<ContextType = ContextoGraphQL, ParentType extends Reso
 };
 
 export type MutationResolvers<ContextType = ContextoGraphQL, ParentType extends ResolversParentTypes['Mutation'] = ResolversParentTypes['Mutation']> = {
+  cambiarEstadoPedido?: Resolver<ResolversTypes['Pedido'], ParentType, ContextType, RequireFields<MutationCambiarEstadoPedidoArgs, 'estado' | 'id'>>;
   crearPedido?: Resolver<ResolversTypes['Pedido'], ParentType, ContextType, RequireFields<MutationCrearPedidoArgs, 'input'>>;
   crearResena?: Resolver<ResolversTypes['Resena'], ParentType, ContextType, RequireFields<MutationCrearResenaArgs, 'puntaje' | 'texto'>>;
   eliminarResena?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType, RequireFields<MutationEliminarResenaArgs, 'id'>>;
@@ -334,6 +351,7 @@ export type ProductoResolvers<ContextType = ContextoGraphQL, ParentType extends 
 
 export type QueryResolvers<ContextType = ContextoGraphQL, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
   pedido?: Resolver<Maybe<ResolversTypes['Pedido']>, ParentType, ContextType, RequireFields<QueryPedidoArgs, 'id'>>;
+  pedidos?: Resolver<Array<ResolversTypes['Pedido']>, ParentType, ContextType, Partial<QueryPedidosArgs>>;
   producto?: Resolver<Maybe<ResolversTypes['Producto']>, ParentType, ContextType, RequireFields<QueryProductoArgs, 'id'>>;
   productos?: Resolver<Array<ResolversTypes['Producto']>, ParentType, ContextType, Partial<QueryProductosArgs>>;
   resenas?: Resolver<Array<ResolversTypes['Resena']>, ParentType, ContextType, Partial<QueryResenasArgs>>;
