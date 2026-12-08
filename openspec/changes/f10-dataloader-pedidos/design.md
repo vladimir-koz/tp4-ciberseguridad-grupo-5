@@ -28,9 +28,11 @@ La motivación está en [proposal.md](proposal.md) y el contrato en la [spec](sp
 
 ## Decisions
 
-### Loaders (`src/graphql/loaders.ts`)
+### Loaders (`src/graphql/loaders.ts` y `src/graphql/lecturas.ts`)
 
-`crearLoaders(lecturas = lecturasReales)` devuelve un objeto nuevo en cada llamada:
+`loaders.ts` no importa servicios: define `LecturasPorLote`, las funciones de lote y `crearLoaders(lecturas)`, así se prueba sin configuración de PostgreSQL. `lecturas.ts` importa los servicios de forma estática y exporta `lecturasPorLote` (la aplicación), `lecturasPorElemento` y `loadersDe`. Los imports son estáticos a propósito: con `import()` dinámico, `vi.mock` no intercepta de forma confiable las cargas concurrentes y las pruebas de resolvers mezclaban el módulo simulado con el real.
+
+`crearLoaders(lecturas)` devuelve un objeto nuevo en cada llamada:
 
 | Loader | Clave | Valor | Lectura por lote |
 |---|---|---|---|
@@ -56,7 +58,7 @@ Da el mismo resultado que `listarParaPersonal` de F06 aplicado a cada mesa por s
 
 ### Contexto por petición
 
-`ContextoGraphQL` suma `loaders: Loaders` y `crearContexto` los crea en cada petición como propiedad propia. Apollo copia el contexto de forma superficial por operación (`cloneObject`), así que la copia comparte las mismas instancias. El caché de DataLoader vive lo que dura la petición: dos usuarios nunca comparten resultados (F10-CA-03). Los resolvers obtienen los loaders con `loadersDe(contexto)`, que los crea y los guarda en el contexto si faltan: los contextos armados a mano en pruebas anteriores siguen siendo válidos sin modificarlas.
+`ContextoGraphQL` suma `loaders: Loaders` y `crearContexto` los crea en cada petición como propiedad propia. Apollo copia el contexto de forma superficial por operación (`cloneObject`), así que la copia comparte las mismas instancias. El caché de DataLoader vive lo que dura la petición: dos usuarios nunca comparten resultados (F10-CA-03). Los resolvers obtienen los loaders con `loadersDe(contexto)`. Si el contexto no los trae (contextos armados a mano en pruebas anteriores), `loadersDe` los crea con `lecturasPorElemento`, un adaptador que resuelve cada lote con las lecturas por elemento previas a F10 (`listarItems`, `catalogo.obtener`, `referenciaDePedido`, `listarParaPersonal`). Así esas pruebas conservan sus dobles y sus expectativas sin modificarse. Las peticiones reales siempre pasan por `crearContexto`, que usa las lecturas por lote.
 
 ### Resolvers
 
