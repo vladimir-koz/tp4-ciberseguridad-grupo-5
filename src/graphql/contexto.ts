@@ -6,9 +6,16 @@ export interface ContextoGraphQL extends ExpressContextFunctionArgument {
   usuario: UsuarioSesion | null;
 }
 
+class ContextoDePeticion implements ContextoGraphQL {
+  constructor(public req: ContextoGraphQL['req'], public res: ContextoGraphQL['res']) {}
+
+  // Apollo copia las propiedades propias del contexto y conserva su prototipo.
+  get usuario(): UsuarioSesion | null {
+    return obtenerSesion(this.req)?.usuario ?? null;
+  }
+}
+
 export async function crearContexto(entrada: ExpressContextFunctionArgument): Promise<ContextoGraphQL> {
-  return {
-    ...entrada,
-    usuario: obtenerSesion(entrada.req)?.usuario ?? null,
-  };
+  obtenerSesion(entrada.req);
+  return new ContextoDePeticion(entrada.req, entrada.res);
 }

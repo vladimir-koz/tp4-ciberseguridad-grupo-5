@@ -1,16 +1,9 @@
 import * as catalogo from '../../services/catalogo.service';
-import type { Rol as RolSesion } from '../../tipos';
-import { Rol, type QueryResolvers } from '../generated/resolvers-types';
+import type { QueryResolvers } from '../generated/resolvers-types';
+import { aUsuario } from '../usuario';
 import { leerFiltro, leerId } from '../validaciones/catalogo';
 import { leerPaginacion } from '../validaciones/paginacion';
 import { aVariedad, tiposDeBase } from './Producto';
-
-const roles: Record<RolSesion, Rol> = {
-  admin: Rol.Admin,
-  barista: Rol.Barista,
-  mozo: Rol.Mozo,
-  cliente: Rol.Cliente,
-};
 
 export const Query: QueryResolvers = {
   async productos(_raiz, argumentos) {
@@ -30,13 +23,6 @@ export const Query: QueryResolvers = {
     return (await catalogo.variedades({ soloActivos: true })).map(aVariedad);
   },
   yo(_raiz, _argumentos, { usuario }) {
-    if (!usuario) return null;
-
-    return {
-      id: String(usuario.id),
-      usuario: usuario.username,
-      rol: roles[usuario.rol],
-      nombre: usuario.nombre,
-    };
+    return usuario ? aUsuario(usuario) : null;
   },
 };

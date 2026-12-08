@@ -59,6 +59,7 @@ export default defineConfig({
             'tests/seguridad*.test.ts',
             'tests/integration/s2[5-9]-*.test.ts',
             'tests/integration/s3[0-2]-*.test.ts',
+            'tests/integration/f08-*.test.ts',
           ],
         },
       },
@@ -69,6 +70,7 @@ export default defineConfig({
           include: [
             'tests/{unit,resolvers}/s2[5-9]-*.test.ts',
             'tests/{unit,resolvers}/s3[0-2]-*.test.ts',
+            'tests/{unit,resolvers}/f08-*.test.ts',
           ],
         },
       },
