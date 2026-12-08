@@ -40,6 +40,14 @@ input FiltroProductos {
   precioMax: Int
 }
 
+type Resena {
+  id: ID!
+  autor: String
+  texto: String
+  puntaje: Int
+  creadaEn: String
+}
+
 type Query {
   yo: Usuario
   productos(filtro: FiltroProductos, limit: Int, offset: Int): [Producto!]!
@@ -47,6 +55,7 @@ type Query {
   pedido(id: ID!): Pedido
   pedidos(mesaId: Int, estado: EstadoPedido, limit: Int, offset: Int): [Pedido!]!
   variedades: [Variedad!]!
+  resenas(limit: Int, offset: Int): [Resena!]!
 }
 
 enum EstadoPedido {
@@ -97,4 +106,6 @@ type Mutation {
   logout: Boolean!
   crearPedido(input: NuevoPedidoInput!): Pedido!
   cambiarEstadoPedido(id: ID!, estado: EstadoPedido!): Pedido!
+  crearResena(texto: String!, puntaje: Int!): Resena!
+  eliminarResena(id: ID!): Boolean!
 }

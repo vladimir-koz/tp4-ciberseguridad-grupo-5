@@ -1,5 +1,6 @@
 import { GraphQLError } from 'graphql';
 import { crearSesion, destruirSesion, limpiarCookieSesion } from '../../middleware/sesion';
+import * as comentarios from '../../services/comentarios.service';
 import { ErrorTransicionPedido } from '../../services/estados-pedido';
 import { cambiarEstadoAtomico, crearPedido, ErrorValidacionPedido } from '../../services/pedidos.service';
 import { autenticar } from '../../services/usuarios.service';
@@ -9,8 +10,10 @@ import { estadoAPersistido } from '../estado-pedido';
 import type { MutationResolvers } from '../generated/resolvers-types';
 import { ejecutarIntentoLoginGraphQL } from '../seguridad';
 import { aUsuario } from '../usuario';
+import { leerIdPositivo } from '../validaciones/id';
 import { esquemaLogin } from '../validaciones/login';
 import { esquemaNuevoPedido, leerIdPedido } from '../validaciones/pedidos';
+import { esquemaResena } from '../validaciones/resenas';
 
 export const Mutation: MutationResolvers = {
   async cambiarEstadoPedido(_raiz, { id, estado }, contexto) {
@@ -62,6 +65,26 @@ export const Mutation: MutationResolvers = {
   logout(_raiz, _argumentos, { req, res }) {
     destruirSesion(req);
     limpiarCookieSesion(res);
+    return true;
+  },
+  crearResena(_raiz, argumentos, contexto) {
+    const { username } = exigirRol(contexto, 'admin', 'barista', 'mozo', 'cliente');
+    const resultado = esquemaResena.safeParse(argumentos);
+    if (!resultado.success) {
+      throw new GraphQLError('La reseña debe tener un texto de 1 a 500 caracteres válido y un puntaje entero de 1 a 5.', {
+        extensions: { code: 'BAD_USER_INPUT' },
+      });
+    }
+
+    const { texto, puntaje } = resultado.data;
+    return comentarios.crear({ autor: username, texto, calificacion: puntaje });
+  },
+  async eliminarResena(_raiz, { id }, contexto) {
+    exigirRol(contexto, 'admin');
+    const identificador = leerIdPositivo(id, 'El identificador de reseña no es válido.');
+    if (!await comentarios.eliminar(identificador)) {
+      throw new GraphQLError('Reseña no encontrada.', { extensions: { code: 'NOT_FOUND' } });
+    }
     return true;
   },
   async crearPedido(_raiz, { input }) {

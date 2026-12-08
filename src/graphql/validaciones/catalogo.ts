@@ -1,6 +1,7 @@
 import { GraphQLError } from 'graphql';
 import { z } from 'zod';
 import { TipoProducto } from '../generated/resolvers-types';
+import { leerIdPositivo } from './id';
 
 const esquemaFiltro = z.object({
   tipo: z.enum(TipoProducto).nullish(),
@@ -8,9 +9,6 @@ const esquemaFiltro = z.object({
   texto: z.string().max(100).nullish(),
   precioMax: z.number().int().min(0).nullish(),
 });
-
-const esquemaId = z.string().regex(/^[1-9]\d*$/).transform(Number)
-  .pipe(z.number().max(2_147_483_647));
 
 function validar<T>(esquema: z.ZodType<T>, valor: unknown, mensaje: string): T {
   const resultado = esquema.safeParse(valor);
@@ -24,4 +22,4 @@ export const leerFiltro = (filtro: unknown) =>
   validar(esquemaFiltro, filtro ?? {}, 'El filtro de productos no es válido.');
 
 export const leerId = (id: string) =>
-  validar(esquemaId, id, 'El identificador de producto no es válido.');
+  leerIdPositivo(id, 'El identificador de producto no es válido.');

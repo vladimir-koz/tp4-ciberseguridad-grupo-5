@@ -19,6 +19,7 @@ import type { PedidoCabecera } from '../../src/tipos';
 vi.mock('../../src/services/pedidos.service', () => ({ obtener: vi.fn(), listarItems: vi.fn() }));
 vi.mock('../../src/services/mesas.service', () => ({ referenciaDePedido: vi.fn() }));
 vi.mock('../../src/services/catalogo.service', () => ({ obtener: vi.fn() }));
+vi.mock('../../src/services/comentarios.service', () => ({ listar: vi.fn() }));
 
 const SEGUIR_PEDIDO = `query SeguirPedido($id: ID!) {
   pedido(id: $id) {
