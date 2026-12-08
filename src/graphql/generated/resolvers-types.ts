@@ -30,6 +30,7 @@ export type Producto = {
   gramosCafe?: Maybe<Scalars['Int']['output']>;
   id: Scalars['ID']['output'];
   nombre: Scalars['String']['output'];
+  precio: Scalars['Int']['output'];
   tamanio?: Maybe<Scalars['String']['output']>;
   tipo: TipoProducto;
   variedad?: Maybe<Variedad>;
@@ -183,6 +184,7 @@ export type ProductoResolvers<ContextType = ContextoGraphQL, ParentType extends 
   gramosCafe?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   nombre?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  precio?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   tamanio?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   tipo?: Resolver<ResolversTypes['TipoProducto'], ParentType, ContextType>;
   variedad?: Resolver<Maybe<ResolversTypes['Variedad']>, ParentType, ContextType>;
