@@ -7,6 +7,10 @@ import helmet from 'helmet';
 import config from './config';
 import type { ContextoGraphQL } from './graphql/contexto';
 import { crearRouterGraphQL } from './graphql/http';
+import { ItemPedido } from './graphql/resolvers/ItemPedido';
+import { Mesa } from './graphql/resolvers/Mesa';
+import { Mutation } from './graphql/resolvers/Mutation';
+import { Pedido } from './graphql/resolvers/Pedido';
 import { Producto } from './graphql/resolvers/Producto';
 import { Query } from './graphql/resolvers/Query';
 import { formatError, opcionesDeValidacion, pluginLimiteDeCosto } from './graphql/seguridad';
@@ -117,7 +121,7 @@ export async function crearAplicacion(): Promise<Aplicacion> {
   const typeDefs = await readFile(path.join(__dirname, 'graphql', 'schema.graphql'), 'utf8');
   const apollo = new ApolloServer<ContextoGraphQL>({
     typeDefs,
-    resolvers: { Query, Producto },
+    resolvers: { Query, Mutation, Producto, Pedido, ItemPedido, Mesa },
     csrfPrevention: true,
     allowBatchedHttpRequests: false,
     includeStacktraceInErrorResponses: false,

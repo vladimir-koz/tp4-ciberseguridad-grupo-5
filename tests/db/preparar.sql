@@ -41,3 +41,5 @@ GRANT SELECT, INSERT, UPDATE, DELETE
 ON usuarios, productos, pedidos, pedido_items, comentarios TO origen_test_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO origen_test_app;
 COMMENT ON DATABASE origen_test IS 'cafeteria-origen:testing';
+
+\ir actualizar-f04.sql
