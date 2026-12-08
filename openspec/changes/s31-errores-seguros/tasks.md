@@ -52,10 +52,38 @@ npm exec -- vitest run --project unitarios --project resolvers --project http \
 
 ## 2. GREEN
 
-- [ ] 2.1 Activar `hideSchemaDetailsFromClientErrors` para producción en `src/app.ts`. Conservar los flags existentes, las reglas de validación y plugins vigentes, y el formateador único de `src/graphql/seguridad.ts`.
-- [ ] 2.2 Reejecutar el comando de RED sin cambiar sus expectativas. Registrar los resultados de S31-CA-01 a S31-CA-04.
+- [x] 2.1 Activar `hideSchemaDetailsFromClientErrors` para producción en `src/app.ts`. Conservar los flags existentes, las reglas de validación y plugins vigentes, y el formateador único de `src/graphql/seguridad.ts`.
+- [x] 2.2 Reejecutar el comando de RED sin cambiar sus expectativas. Registrar los resultados de S31-CA-01 a S31-CA-04.
+
+### Evidencia GREEN del 8 de diciembre de 2026
+
+Base RED `a5fa5fd7d9d8aa33df35afe9e3795e3323e6f7a9`, rama `feat/s31-implementacion`, con Node.js `v24.14.0`, Apollo Server `4.13.0` y Vitest `4.1.12`. Se reutilizó el P04 de `.env.test` en `127.0.0.1:5434`. Antes de correr las suites se verificaron PostgreSQL `16.15`, la base `origen_test`, la marca `cafeteria-origen:testing`, el rol restringido `origen_test_app`, las diez mesas habilitadas y la fixture `199/99` deshabilitada. El rol tenía lectura y carecía de escritura en `mesas`. El P04 habitual ya tenía F04 aplicado.
+
+La fábrica de `src/app.ts` pasa `hideSchemaDetailsFromClientErrors: config.nodeEnv === 'production'` al constructor de Apollo. Se conservaron el formateador central, los flags existentes, los plugins y las reglas de validación. Se repitió el comando RED con `env -u TEST_DATABASE_URL` para usar `.env.test` y con `--reporter=verbose`. Salió con código `0`, **17 aprobadas en 3 archivos**, con las expectativas originales.
+
+| Criterio | Resultado observado |
+| --- | --- |
+| S31-CA-01 | **7 aprobadas.** HTTP 400 con los códigos y mensajes vigentes. Las respuestas excluyeron sugerencias, valores inválidos y detalles internos, y los resolvers observados quedaron sin ejecutar. |
+| S31-CA-02 | **5 aprobadas.** El formateador conservó códigos, mensajes públicos y metadatos permitidos. El fallo inesperado devolvió `INTERNAL_SERVER_ERROR` genérico con `yo: null` y sin SQL ni trazas. F01-CA-05 también pasó. |
+| S31-CA-03 | **2 aprobadas.** La instancia construida por la fábrica real recibió `hideSchemaDetailsFromClientErrors: true` en producción, `includeStacktraceInErrorResponses: false` y el `formatError` central. |
+| S31-CA-04 | **2 aprobadas.** La consulta válida devolvió HTTP 200 con `yo: null`. El alta fuera del rango Zod conservó HTTP 200, `data: null`, `BAD_USER_INPUT` y su mensaje público. |
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Confirmar F01, catálogo y paginación F02, precio y nulabilidad F03, alta y errores F04, profundidad S27, costo S28, batching S29, y tamaño de cuerpo, gzip y carga REST S32. Registrar las salidas y fallos reales.
-- [ ] 3.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Confirmar que el SDL, los tipos generados, las dependencias y los contratos previos se conservaron.
+- [x] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Confirmar F01, catálogo y paginación F02, precio y nulabilidad F03, alta y errores F04, profundidad S27, costo S28, batching S29, y tamaño de cuerpo, gzip y carga REST S32. Registrar las salidas y fallos reales.
+- [x] 3.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Confirmar que el SDL, los tipos generados, las dependencias y los contratos previos se conservaron.
+
+### Resultados integrados
+
+Todos los comandos terminaron con código `0`.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run typecheck` | Pasó. |
+| `env -u TEST_DATABASE_URL npm test` | 179 aprobadas en 30 archivos. Incluye F01, catálogo y paginación F02, precio y nulabilidad F03, alta y errores F04, profundidad S27, costo S28, batching S29 y los límites de cuerpo, gzip y carga REST de S32. |
+| `env -u TEST_DATABASE_URL npm run test:seguridad` | 102 aprobadas en 14 archivos. |
+| `env -u TEST_DATABASE_URL npm run check:security` | 37 de 37 controles críticos aprobados. Permanecen los dos avisos previos `AUTH-13` y `CFG-05`. |
+| `openspec validate --all --strict` | 11 elementos válidos. |
+| `git diff --check` | Pasó. |
+
+El diff se limita a la opción de Apollo en `src/app.ts` y a este registro. Se comprobó contra el commit RED que las pruebas, el formateador, el SDL, los tipos generados y las dependencias conservan su contenido.

@@ -124,6 +124,7 @@ export async function crearAplicacion(): Promise<Aplicacion> {
     resolvers: { Query, Mutation, Producto, Pedido, ItemPedido, Mesa },
     csrfPrevention: true,
     allowBatchedHttpRequests: false,
+    hideSchemaDetailsFromClientErrors: config.nodeEnv === 'production',
     includeStacktraceInErrorResponses: false,
     stopOnTerminationSignals: false,
     status400ForVariableCoercionErrors: true,
