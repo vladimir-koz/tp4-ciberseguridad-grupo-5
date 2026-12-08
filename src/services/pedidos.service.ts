@@ -83,6 +83,41 @@ export async function cambiarEstadoAtomico(id: number, destino: string): Promise
   throw new ErrorTransicionPedido();
 }
 
+/** F10 — Ítems de varios pedidos en una consulta, ordenados por pedido y por carga. */
+export async function listarItemsDePedidos(pedidoIds: readonly number[]): Promise<PedidoItemPersistido[]> {
+  const { rows } = await db.query<PedidoItemPersistido>(
+    `SELECT id, pedido_id, producto_id, cantidad, precio_unitario
+       FROM pedido_items WHERE pedido_id = ANY($1::integer[]) ORDER BY pedido_id, id`,
+    [pedidoIds],
+  );
+  return rows;
+}
+
+/** F10 — Filtros comunes a todas las mesas de un lote; `estado` en el vocabulario persistido. */
+export interface FiltrosPorMesa {
+  estado?: string;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * F10 — Pedidos de varias mesas en una consulta. La función de ventana aplica a
+ * cada mesa el mismo filtro, orden por llegada y página que listarParaPersonal.
+ */
+export async function listarPorMesas(mesaIds: readonly number[], { estado, limit, offset }: FiltrosPorMesa): Promise<PedidoCabecera[]> {
+  const { rows } = await db.query<PedidoCabecera>(
+    `SELECT id, mesa_id, cliente, estado, total, creado_en
+       FROM (SELECT id, mesa_id, cliente, estado, total, creado_en,
+                    ROW_NUMBER() OVER (PARTITION BY mesa_id ORDER BY id) AS n
+               FROM pedidos
+              WHERE mesa_id = ANY($1::integer[]) AND ($2::text IS NULL OR estado = $2)) AS ventana
+      WHERE n > $3 AND n <= $3 + $4
+      ORDER BY mesa_id, id`,
+    [mesaIds, estado ?? null, offset, limit],
+  );
+  return rows;
+}
+
 export async function listarItems(pedidoId: Id): Promise<PedidoItemPersistido[]> {
   const { rows } = await db.query<PedidoItemPersistido>(
     `SELECT id, pedido_id, producto_id, cantidad, precio_unitario
