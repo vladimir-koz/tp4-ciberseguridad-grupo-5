@@ -114,7 +114,7 @@ Todo en una transacción. No se inventan estados para filas desconocidas: si apa
 | Pedido inexistente (autorizado) | `NOT_FOUND` | «No se encontró el pedido.» (F05) |
 | Estado persistido desconocido o fallo de base | `INTERNAL_SERVER_ERROR` | Mensaje genérico de F01 |
 
-`cambiarEstadoPedido` devuelve `Pedido!`, así que un error deja `data: null`. En `pedidos` el error deja `data.pedidos: null`.
+`cambiarEstadoPedido` devuelve `Pedido!` y `pedidos` devuelve `[Pedido!]!` (SDL de la consigna): en ambos, un error se propaga a la raíz y deja `data: null`.
 
 ### Estrategia de pruebas
 
