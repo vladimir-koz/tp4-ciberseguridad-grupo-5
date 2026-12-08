@@ -1,4 +1,5 @@
 import type { GraphQLResolveInfo } from 'graphql';
+import type { ProductoConPrecio } from '../../tipos';
 import type { ContextoGraphQL } from '../contexto';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
@@ -7,6 +8,7 @@ export type MakeOptional<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]?: 
 export type MakeMaybe<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]: Maybe<T[SubKey]> };
 export type MakeEmpty<T extends { [key: string]: unknown }, K extends keyof T> = { [_ in K]?: never };
 export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
+export type RequireFields<T, K extends keyof T> = Omit<T, K> & { [P in K]-?: NonNullable<T[P]> };
 /** All built-in and custom scalars, mapped to their actual values */
 export type Scalars = {
   ID: { input: string; output: string; }
@@ -16,9 +18,41 @@ export type Scalars = {
   Float: { input: number; output: number; }
 };
 
+export type FiltroProductos = {
+  origen?: InputMaybe<Scalars['String']['input']>;
+  precioMax?: InputMaybe<Scalars['Int']['input']>;
+  texto?: InputMaybe<Scalars['String']['input']>;
+  tipo?: InputMaybe<TipoProducto>;
+};
+
+export type Producto = {
+  __typename?: 'Producto';
+  gramosCafe?: Maybe<Scalars['Int']['output']>;
+  id: Scalars['ID']['output'];
+  nombre: Scalars['String']['output'];
+  tamanio?: Maybe<Scalars['String']['output']>;
+  tipo: TipoProducto;
+  variedad?: Maybe<Variedad>;
+};
+
 export type Query = {
   __typename?: 'Query';
+  producto?: Maybe<Producto>;
+  productos: Array<Producto>;
+  variedades: Array<Variedad>;
   yo?: Maybe<Usuario>;
+};
+
+
+export type QueryProductoArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
+export type QueryProductosArgs = {
+  filtro?: InputMaybe<FiltroProductos>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export enum Rol {
@@ -28,12 +62,24 @@ export enum Rol {
   Mozo = 'MOZO'
 }
 
+export enum TipoProducto {
+  Expreso = 'EXPRESO',
+  Filtrado = 'FILTRADO',
+  Pasteleria = 'PASTELERIA'
+}
+
 export type Usuario = {
   __typename?: 'Usuario';
   id: Scalars['ID']['output'];
   nombre?: Maybe<Scalars['String']['output']>;
   rol: Rol;
   usuario: Scalars['String']['output'];
+};
+
+export type Variedad = {
+  __typename?: 'Variedad';
+  descripcion: Scalars['String']['output'];
+  nombre: Scalars['String']['output'];
 };
 
 
@@ -108,23 +154,45 @@ export type DirectiveResolverFn<TResult = {}, TParent = {}, TContext = {}, TArgs
 /** Mapping between all available schema types and the resolvers types */
 export type ResolversTypes = {
   Boolean: ResolverTypeWrapper<Scalars['Boolean']['output']>;
+  FiltroProductos: FiltroProductos;
   ID: ResolverTypeWrapper<Scalars['ID']['output']>;
+  Int: ResolverTypeWrapper<Scalars['Int']['output']>;
+  Producto: ResolverTypeWrapper<ProductoConPrecio>;
   Query: ResolverTypeWrapper<{}>;
   Rol: Rol;
   String: ResolverTypeWrapper<Scalars['String']['output']>;
+  TipoProducto: TipoProducto;
   Usuario: ResolverTypeWrapper<Usuario>;
+  Variedad: ResolverTypeWrapper<Variedad>;
 };
 
 /** Mapping between all available schema types and the resolvers parents */
 export type ResolversParentTypes = {
   Boolean: Scalars['Boolean']['output'];
+  FiltroProductos: FiltroProductos;
   ID: Scalars['ID']['output'];
+  Int: Scalars['Int']['output'];
+  Producto: ProductoConPrecio;
   Query: {};
   String: Scalars['String']['output'];
   Usuario: Usuario;
+  Variedad: Variedad;
+};
+
+export type ProductoResolvers<ContextType = ContextoGraphQL, ParentType extends ResolversParentTypes['Producto'] = ResolversParentTypes['Producto']> = {
+  gramosCafe?: Resolver<Maybe<ResolversTypes['Int']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  nombre?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  tamanio?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  tipo?: Resolver<ResolversTypes['TipoProducto'], ParentType, ContextType>;
+  variedad?: Resolver<Maybe<ResolversTypes['Variedad']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
 export type QueryResolvers<ContextType = ContextoGraphQL, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
+  producto?: Resolver<Maybe<ResolversTypes['Producto']>, ParentType, ContextType, RequireFields<QueryProductoArgs, 'id'>>;
+  productos?: Resolver<Array<ResolversTypes['Producto']>, ParentType, ContextType, Partial<QueryProductosArgs>>;
+  variedades?: Resolver<Array<ResolversTypes['Variedad']>, ParentType, ContextType>;
   yo?: Resolver<Maybe<ResolversTypes['Usuario']>, ParentType, ContextType>;
 };
 
@@ -136,8 +204,16 @@ export type UsuarioResolvers<ContextType = ContextoGraphQL, ParentType extends R
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
+export type VariedadResolvers<ContextType = ContextoGraphQL, ParentType extends ResolversParentTypes['Variedad'] = ResolversParentTypes['Variedad']> = {
+  descripcion?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  nombre?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+};
+
 export type Resolvers<ContextType = ContextoGraphQL> = {
+  Producto?: ProductoResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;
   Usuario?: UsuarioResolvers<ContextType>;
+  Variedad?: VariedadResolvers<ContextType>;
 };
 

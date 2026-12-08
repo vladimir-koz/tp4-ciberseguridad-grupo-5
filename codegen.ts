@@ -8,6 +8,7 @@ const config: CodegenConfig = {
       config: {
         contextType: '../contexto#ContextoGraphQL',
         useTypeImports: true,
+                mappers: { Producto: '../../tipos#ProductoConPrecio' },
       },
     },
   },
