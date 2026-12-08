@@ -49,6 +49,15 @@ export type Mesa = {
   __typename?: 'Mesa';
   id: Scalars['ID']['output'];
   numero: Scalars['Int']['output'];
+  /** Solo ADMIN, BARISTA o MOZO. */
+  pedidos?: Maybe<Array<Pedido>>;
+};
+
+
+export type MesaPedidosArgs = {
+  estado?: InputMaybe<EstadoPedido>;
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
 export type Mutation = {
@@ -97,6 +106,8 @@ export type NuevoPedidoInput = {
 
 export type Pedido = {
   __typename?: 'Pedido';
+  /** Contacto del cliente. Solo ADMIN, BARISTA o MOZO. */
+  cliente?: Maybe<Scalars['String']['output']>;
   creadoEn: Scalars['String']['output'];
   estado: EstadoPedido;
   id: Scalars['ID']['output'];
@@ -316,6 +327,7 @@ export type ItemPedidoResolvers<ContextType = ContextoGraphQL, ParentType extend
 export type MesaResolvers<ContextType = ContextoGraphQL, ParentType extends ResolversParentTypes['Mesa'] = ResolversParentTypes['Mesa']> = {
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   numero?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  pedidos?: Resolver<Maybe<Array<ResolversTypes['Pedido']>>, ParentType, ContextType, Partial<MesaPedidosArgs>>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 };
 
@@ -329,6 +341,7 @@ export type MutationResolvers<ContextType = ContextoGraphQL, ParentType extends 
 };
 
 export type PedidoResolvers<ContextType = ContextoGraphQL, ParentType extends ResolversParentTypes['Pedido'] = ResolversParentTypes['Pedido']> = {
+  cliente?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   creadoEn?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   estado?: Resolver<ResolversTypes['EstadoPedido'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;

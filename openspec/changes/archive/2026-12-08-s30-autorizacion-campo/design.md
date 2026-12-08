@@ -6,7 +6,7 @@
 - F06 (spec en revisión) aporta `exigirRol(contexto, ...roles)` en `src/graphql/autorizacion.ts` (`UNAUTHENTICATED` / `FORBIDDEN`, mensajes del TP4) y `pedidos.service.ts::listarParaPersonal({ mesaId, estado, limit, offset })`, con orden de ID ascendente y página de S28.
 - S27 limita la profundidad a 6 y S28 valida `limit`/`offset` de cualquier lista antes de ejecutar; ambos se probaron sobre un esquema controlado porque el SDL real no tenía la relación recursiva.
 - `formatError` (F01) conserva el mensaje de los errores de resolver con código público cuando traen `path`.
-- `pedidos.cliente` es `TEXT` anulable; F04 lo recibe en `crearPedido`.
+- `pedidos.cliente` es `TEXT` anulable; F04 lo recibe en `crearPedido`. Las lecturas de cabecera integradas (`obtener` de F05, `listarParaPersonal` y `cambiarEstadoAtomico` de F06 y el `RETURNING` de `crearPedido` de F04) **no** seleccionan `cliente`, y `PedidoCabecera` no lo declara.
 
 La motivación está en [proposal.md](proposal.md) y el contrato en la [spec](specs/autorizacion-por-campo/spec.md).
 
@@ -73,7 +73,7 @@ El control ocurre antes de invocar el resolver interno, que es el único que lla
 | `Pedido.cliente` | `soloPersonal((pedido) => pedido.cliente ?? null)`. **Debe existir explícitamente:** sin él, el resolver por defecto de GraphQL devolvería `cliente` de la fila a cualquiera. |
 | `Mesa.pedidos` | `soloPersonal((mesa, args) => pedidos.listarParaPersonal({ mesaId: Number(mesa.id), estado: args.estado, ...leerPaginacion(args) }))`. Reutiliza el servicio de F06; `estado` se traduce con el mapa de estados. |
 
-Las filas que llegan a `Pedido` incluyen `cliente` (la lectura de F05 selecciona esa columna), pero solo el resolver protegido la entrega. El mapper de Codegen para `Pedido` se declara con la fila real, de modo que el tipo de `Pedido.cliente` queda definido por el resolver explícito.
+S30 agrega la columna `cliente` a esas cuatro lecturas y declara `cliente?: string | null` (opcional) en `PedidoCabecera`, de modo que las fixtures de pruebas anteriores siguen siendo válidas. Las filas que llegan a `Pedido` incluyen entonces `cliente`, pero solo el resolver protegido la entrega; una fila sin la propiedad se resuelve como `null`. Los servicios no deciden permisos.
 
 ### Errores
 

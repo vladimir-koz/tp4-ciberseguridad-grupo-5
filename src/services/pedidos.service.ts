@@ -33,7 +33,7 @@ export class ErrorValidacionPedido extends Error {}
 /** F05 — Cabecera de un pedido para el seguimiento; los ítems y la mesa se leen por campo. */
 export async function obtener(id: number): Promise<PedidoCabecera | null> {
   const { rows } = await db.query<PedidoCabecera>(
-    'SELECT id, mesa_id, estado, total, creado_en FROM pedidos WHERE id = $1',
+    'SELECT id, mesa_id, cliente, estado, total, creado_en FROM pedidos WHERE id = $1',
     [id],
   );
   return rows[0] ?? null;
@@ -50,7 +50,7 @@ export interface FiltrosCola {
 /** F06 — Pedidos que cumplen los filtros, por orden de llegada y con la página aplicada después de filtrar. */
 export async function listarParaPersonal({ mesaId, estado, limit, offset }: FiltrosCola): Promise<PedidoCabecera[]> {
   const { rows } = await db.query<PedidoCabecera>(
-    `SELECT id, mesa_id, estado, total, creado_en
+    `SELECT id, mesa_id, cliente, estado, total, creado_en
        FROM pedidos
       WHERE ($1::integer IS NULL OR mesa_id = $1)
         AND ($2::text IS NULL OR estado = $2)
@@ -73,7 +73,7 @@ export async function cambiarEstadoAtomico(id: number, destino: string): Promise
     const { rows } = await db.query<PedidoCabecera>(
       `UPDATE pedidos SET estado = $1
         WHERE id = $2 AND estado = $3
-       RETURNING id, mesa_id, estado, total, creado_en`,
+       RETURNING id, mesa_id, cliente, estado, total, creado_en`,
       [destino, id, origen],
     );
     if (rows[0]) return rows[0];
@@ -81,6 +81,41 @@ export async function cambiarEstadoAtomico(id: number, destino: string): Promise
   const { rows: existentes } = await db.query('SELECT 1 FROM pedidos WHERE id = $1', [id]);
   if (!existentes[0]) return null;
   throw new ErrorTransicionPedido();
+}
+
+/** F10 — Ítems de varios pedidos en una consulta, ordenados por pedido y por carga. */
+export async function listarItemsDePedidos(pedidoIds: readonly number[]): Promise<PedidoItemPersistido[]> {
+  const { rows } = await db.query<PedidoItemPersistido>(
+    `SELECT id, pedido_id, producto_id, cantidad, precio_unitario
+       FROM pedido_items WHERE pedido_id = ANY($1::integer[]) ORDER BY pedido_id, id`,
+    [pedidoIds],
+  );
+  return rows;
+}
+
+/** F10 — Filtros comunes a todas las mesas de un lote; `estado` en el vocabulario persistido. */
+export interface FiltrosPorMesa {
+  estado?: string;
+  limit: number;
+  offset: number;
+}
+
+/**
+ * F10 — Pedidos de varias mesas en una consulta. La función de ventana aplica a
+ * cada mesa el mismo filtro, orden por llegada y página que listarParaPersonal.
+ */
+export async function listarPorMesas(mesaIds: readonly number[], { estado, limit, offset }: FiltrosPorMesa): Promise<PedidoCabecera[]> {
+  const { rows } = await db.query<PedidoCabecera>(
+    `SELECT id, mesa_id, cliente, estado, total, creado_en
+       FROM (SELECT id, mesa_id, cliente, estado, total, creado_en,
+                    ROW_NUMBER() OVER (PARTITION BY mesa_id ORDER BY id) AS n
+               FROM pedidos
+              WHERE mesa_id = ANY($1::integer[]) AND ($2::text IS NULL OR estado = $2)) AS ventana
+      WHERE n > $3 AND n <= $3 + $4
+      ORDER BY mesa_id, id`,
+    [mesaIds, estado ?? null, offset, limit],
+  );
+  return rows;
 }
 
 export async function listarItems(pedidoId: Id): Promise<PedidoItemPersistido[]> {
@@ -143,7 +178,7 @@ export async function crearPedido(entrada: AltaPedidoValidada): Promise<PedidoPr
     const { rows: [cabecera] } = await conexion.query<PedidoCabecera>(
       `INSERT INTO pedidos (mesa, mesa_id, retiro_confirmado, cliente, estado, total)
        VALUES ($1, $2, $3, $4, 'abierto', $5)
-       RETURNING id, mesa_id, estado, total, creado_en`,
+       RETURNING id, mesa_id, cliente, estado, total, creado_en`,
       [mesa ? String(mesa.numero) : null, mesa?.id ?? null, mesa === null, entrada.cliente ?? null, importes.total],
     );
     const itemsVenta: PedidoItemPersistido[] = [];

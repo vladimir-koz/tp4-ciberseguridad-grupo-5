@@ -27,9 +27,7 @@ export const Query: QueryResolvers = {
   },
   async pedido(_raiz, { id }) {
     const pedido = await obtenerPedido(leerIdPedido(id));
-    if (!pedido) throw new GraphQLError('No se encontró el pedido.', {
-      extensions: { code: 'NOT_FOUND' }
-    });
+    if (!pedido) throw new GraphQLError('No se encontró el pedido.', { extensions: { code: 'NOT_FOUND' } });
     return pedido;
   },
   async pedidos(_raiz, argumentos, contexto) {

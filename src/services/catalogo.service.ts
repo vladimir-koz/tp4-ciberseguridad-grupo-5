@@ -93,6 +93,12 @@ export async function obtener(id: Id): Promise<ProductoConPrecio | null> {
   return conPrecio(rows[0]);
 }
 
+/** F10 — Productos por ID en una consulta, incluidos los dados de baja (referencias históricas). */
+export async function obtenerPorIds(ids: readonly number[]): Promise<ProductoConPrecio[]> {
+  const { rows } = await db.query<Producto>('SELECT * FROM productos WHERE id = ANY($1::integer[])', [ids]);
+  return rows.map(conPrecio);
+}
+
 /** Crea un producto nuevo. */
 export async function crear(datos: DatosProductoEntrada): Promise<Producto> {
   const { rows } = await db.query<Producto>(

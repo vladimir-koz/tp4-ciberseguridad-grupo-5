@@ -158,3 +158,29 @@ En un clúster descartable PostgreSQL 16 con F04 se ejecutó dos veces el script
 | `git diff --check`, `git diff --cached --check` y `git diff HEAD --check` | Correctos. |
 
 Las suites indicadas terminaron con cero fallos y cero omisiones. El merge quedó resuelto en el índice y abierto para revisión y commit manual.
+
+## Integración con S30, F10 y la SPEC de C07 — 2026-12-08
+
+Merge abierto de `origin/dev` (`a14e08d0c692b8f27014b3522e646712429e3ef1`) sobre `feat/f07-implementacion` (`7666b957bca0792c3785e6daddb67cc514a56720`, con F06 consolidada). Se conservó la versión exacta de `dev` para `exigirRol`, `soloPersonal`, `ROLES_PERSONAL`, el contexto, los loaders, las proyecciones sensibles y los servicios de pedidos, mesas y catálogo. Se alineó con `dev` el formato previo del error de `Query.pedido`. El SDL conserva los campos de S30 y agrega solo las operaciones y el tipo de F07 sobre el SDL de `dev`.
+
+Se preservaron las pruebas y expectativas de ambas ramas. El único mock de F05 respecto a `dev` es el que ya estaba en `b7115c3`: simula `comentarios.listar` para impedir que la importación del resolver de consultas cargue `db.ts` en la suite aislada. Los patrones de descubrimiento de F07 en Vitest se conservaron.
+
+`npm ci --no-audit --no-fund` instaló 626 paquetes, incluido DataLoader 2.2.3, con el manifiesto y el lockfile de `dev`. Dos ejecuciones de `npm run codegen` produjeron el mismo SHA-256, `046b6586238c7b10ca07e1eee2dc3fb50ed5b3050a60dd5a1f8757338157d1b5`.
+
+### Verificación en el P04 habitual actualizado
+
+Tras la ejecución manual del script F06 se verificó en lectura `127.0.0.1:5434`, PostgreSQL 16.15, la marca de P04 y la fixture F04. La restricción `pedidos_estado_valido` está validada para los cinco estados, hay cero pedidos incompatibles y el rol operativo sigue sin acceso al registro de migraciones.
+
+| Comando | Resultado |
+| --- | --- |
+| `env -u TEST_DATABASE_URL npx --no-install vitest run --project resolvers tests/resolvers/f05-seguimiento.test.ts` | 10 de 10 aprobadas. Se conserva el aislamiento de la suite. |
+| `npm test -- f05- f06- f07- f10- s30-` | 18 archivos, 171 aprobadas. F05 26, F06 43, F07 82, F10 8 y S30 12. |
+| `npm test` | 59 archivos, 412 aprobadas. |
+| `npm run test:seguridad` | 32 archivos, 258 aprobadas, incluidas las 82 de F07 y las 12 de S30. |
+| `npm run typecheck` | Correcto. |
+| `npm run test:smoke:docker` | 1 aprobada. Se usaron un puerto efímero y un proyecto aislado. Se retiraron sus contenedores, red y volumen. |
+| `npm run check:security` | 37 de 37 controles críticos aprobados. Se mantienen las dos recomendaciones preexistentes, AUTH-13 y CFG-05. |
+| `openspec validate --all --strict` | 14 elementos válidos, incluida la SPEC activa de C07. |
+| `git diff --check`, `git diff --cached --check`, `git diff --check HEAD` y `git diff --check origin/dev` | Correctos. 19 archivos con diferencias respecto a `origin/dev`. |
+
+Las suites terminaron con cero fallos y cero omisiones. La comparación con ambos padres confirmó que se conservaron las pruebas y que las diferencias de producción respecto a `origin/dev` corresponden a F07. El merge sigue abierto para revisión y commit manual.
