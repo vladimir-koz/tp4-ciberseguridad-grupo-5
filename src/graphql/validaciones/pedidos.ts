@@ -20,6 +20,17 @@ export type AltaPedidoValidada = z.output<typeof esquemaNuevoPedido>;
 export const esquemaIdPedido = z.string().regex(/^[1-9]\d{0,9}$/)
   .transform(Number).pipe(z.number().int().max(idMaximo));
 
+const esquemaMesaId = z.number().int().positive().max(idMaximo).nullish();
+
+/** F06 — Filtro opcional de mesa de la cola: entero positivo del rango de PostgreSQL. */
+export function leerMesaId(mesaId: number | null | undefined): number | undefined {
+  const resultado = esquemaMesaId.safeParse(mesaId);
+  if (!resultado.success) {
+    throw new GraphQLError('El identificador de mesa no es válido.', { extensions: { code: 'BAD_USER_INPUT' } });
+  }
+  return resultado.data ?? undefined;
+}
+
 export function leerIdPedido(id: string): number {
   const resultado = esquemaIdPedido.safeParse(id);
   if (!resultado.success) {
