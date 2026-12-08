@@ -14,20 +14,20 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 
 ## 1. Pruebas en rojo
 
-- [ ] 1.1 Confirmar sobre `dev` actualizado que F04, F05 y F06 están integrados y revisar `exigirRol`, la lectura de pedidos de F05 (que incluya `cliente`) y la firma de `listar` de F06. Si algo difiere del diseño, corregir esta spec en un commit propio antes de los tests.
-- [ ] 1.2 Escribir `tests/unit/s30-autorizacion-campo.test.ts` con S30-CA-05. Ejecutar y registrar el fallo real (`soloPersonal` inexistente).
-- [ ] 1.3 Escribir `tests/resolvers/s30-autorizacion-campo.test.ts` con S30-CA-01 (tres variantes: directa, alias y fragment), S30-CA-02 y S30-CA-03, usando la fábrica, contextos de los cinco perfiles y servicios espiados. Afirmar `null`, código y `path` de cada error, campos públicos completos y cero lecturas de `listar` en los rechazos. Ejecutar y registrar el fallo real (campos inexistentes en el SDL) y, si corresponde, la regresión de S27/S28.
-- [ ] 1.4 Escribir `tests/integration/s30-autorizacion-campo.test.ts` con S30-CA-04: dos pedidos de la mesa 4 en PostgreSQL de test, uno con contacto `Caro`; operación nombrada enviada sin cookie y con sesión de mozo. Afirmar que el cuerpo del anónimo no contiene `Caro` ni el ID del otro pedido. Ejecutar y registrar el fallo real.
+- [x] 1.1 Confirmar sobre `dev` actualizado que F04, F05 y F06 están integrados y revisar `exigirRol`, la lectura de pedidos de F05 (que incluya `cliente`) y la firma de `listar` de F06. Si algo difiere del diseño, corregir esta spec en un commit propio antes de los tests.
+- [x] 1.2 Escribir `tests/unit/s30-autorizacion-campo.test.ts` con S30-CA-05. Ejecutar y registrar el fallo real (`soloPersonal` inexistente).
+- [x] 1.3 Escribir `tests/resolvers/s30-autorizacion-campo.test.ts` con S30-CA-01 (tres variantes: directa, alias y fragment), S30-CA-02 y S30-CA-03, usando la fábrica, contextos de los cinco perfiles y servicios espiados. Afirmar `null`, código y `path` de cada error, campos públicos completos y cero lecturas de `listar` en los rechazos. Ejecutar y registrar el fallo real (campos inexistentes en el SDL) y, si corresponde, la regresión de S27/S28.
+- [x] 1.4 Escribir `tests/integration/s30-autorizacion-campo.test.ts` con S30-CA-04: dos pedidos de la mesa 4 en PostgreSQL de test, uno con contacto `Caro`; operación nombrada enviada sin cookie y con sesión de mozo. Afirmar que el cuerpo del anónimo no contiene `Caro` ni el ID del otro pedido. Ejecutar y registrar el fallo real.
 
 ## 2. Implementación en verde
 
-- [ ] 2.1 Implementar `soloPersonal` y `ROLES_PERSONAL` en `src/graphql/autorizacion.ts`, sin `any`. Verificar que pasa `tests/unit/s30-autorizacion-campo.test.ts`.
-- [ ] 2.2 Agregar la columna `cliente` a `obtener`, `listarParaPersonal`, `cambiarEstadoAtomico` y al `RETURNING` de `crearPedido`, con `cliente` opcional en `PedidoCabecera`. Agregar `Mesa.pedidos` y `Pedido.cliente` (anulables) al SDL, regenerar con `npm run codegen` e implementar los resolvers explícitos envueltos con `soloPersonal`, reutilizando `listar` de F06 y `leerPaginacion` de S28. Verificar que pasan las pruebas de resolvers e integración sin modificar las de la fase roja.
+- [x] 2.1 Implementar `soloPersonal` y `ROLES_PERSONAL` en `src/graphql/autorizacion.ts`, sin `any`. Verificar que pasa `tests/unit/s30-autorizacion-campo.test.ts`.
+- [x] 2.2 Agregar la columna `cliente` a `obtener`, `listarParaPersonal`, `cambiarEstadoAtomico` y al `RETURNING` de `crearPedido`, con `cliente` opcional en `PedidoCabecera`. Agregar `Mesa.pedidos` y `Pedido.cliente` (anulables) al SDL, regenerar con `npm run codegen` e implementar los resolvers explícitos envueltos con `soloPersonal`, reutilizando `listar` de F06 y `leerPaginacion` de S28. Verificar que pasan las pruebas de resolvers e integración sin modificar las de la fase roja.
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run codegen` (sin diferencias), `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales, incluidas las regresiones de F01, F04, F05, F06, S27, S28 y TP4.
-- [ ] 3.2 Ejecutar `openspec validate s30-autorizacion-campo --strict` y `git diff --check`, y comparar los tests con el commit RED para confirmar que no se modificaron expectativas.
+- [x] 3.1 Ejecutar `npm run codegen` (sin diferencias), `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales, incluidas las regresiones de F01, F04, F05, F06, S27, S28 y TP4.
+- [x] 3.2 Ejecutar `openspec validate s30-autorizacion-campo --strict` y `git diff --check`, y comparar los tests con el commit RED para confirmar que no se modificaron expectativas.
 
 ## Workflow follow-up
 
