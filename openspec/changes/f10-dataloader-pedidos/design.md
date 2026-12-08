@@ -3,7 +3,7 @@
 ## Context
 
 - F05 (spec integrada) resuelve por campo: `Pedido.items` → `pedidos.listarItems(pedidoId)`, `ItemPedido.producto` → `catalogo.obtener(productoId)` (incluye productos dados de baja), `Pedido.mesa` → lectura de mesa por `mesa_id` de F04.
-- F06 (spec integrada) lista pedidos con `pedidos.listar({ mesaId, estado, limit, offset })`, orden de ID ascendente y página de S28.
+- F06 (spec integrada) lista pedidos con `pedidos.listarParaPersonal({ mesaId, estado, limit, offset })`, orden de ID ascendente y página de S28.
 - S30 (spec en revisión) agrega `Mesa.pedidos` y `Pedido.cliente` envueltos con `soloPersonal`, que controla el rol antes del resolver interno.
 - `src/graphql/contexto.ts::crearContexto` arma `{ req, res, usuario }` por petición. Las consultas pasan por `src/db.ts::query`, que delega en `pool.query`.
 - `Producto.variedad` sale de `NOTAS_ORIGEN` y `Producto.precio` de `calcularPrecio`: ninguno consulta la base.
@@ -52,7 +52,7 @@ SELECT id, mesa_id, cliente, estado, total, creado_en
  ORDER BY mesa_id, id
 ```
 
-Da el mismo resultado que `listar` de F06 aplicado a cada mesa por separado (mismo filtro, orden y página).
+Da el mismo resultado que `listarParaPersonal` de F06 aplicado a cada mesa por separado (mismo filtro, orden y página).
 
 ### Contexto por petición
 
@@ -65,7 +65,7 @@ Da el mismo resultado que `listar` de F06 aplicado a cada mesa por separado (mis
 | `Pedido.items` | `listarItems(pedido.id)` | `loaders.itemsPorPedido.load(pedido.id)` |
 | `ItemPedido.producto` | `catalogo.obtener(item.producto_id)` | `loaders.productoPorId.load(item.producto_id)`; si es `null`, error interno (la FK garantiza que existe) |
 | `Pedido.mesa` | lectura por `mesa_id` | `mesa_id === null ? null : loaders.mesaPorId.load(mesa_id)` |
-| `Mesa.pedidos` | `soloPersonal(… listar(…))` | `soloPersonal(… loaders.pedidosPorMesa.load({ mesaId, estado, ...leerPaginacion(args) }))` |
+| `Mesa.pedidos` | `soloPersonal(… listarParaPersonal(…))` | `soloPersonal(… loaders.pedidosPorMesa.load({ mesaId, estado, ...leerPaginacion(args) }))` |
 
 La autorización de S30 queda **fuera** del loader: `soloPersonal` corre antes de `load`, así que un anónimo nunca dispara la lectura.
 

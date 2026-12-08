@@ -1,15 +1,33 @@
 import { GraphQLError } from 'graphql';
 import { crearSesion, destruirSesion, limpiarCookieSesion } from '../../middleware/sesion';
-import { crearPedido, ErrorValidacionPedido } from '../../services/pedidos.service';
+import { ErrorTransicionPedido } from '../../services/estados-pedido';
+import { cambiarEstadoAtomico, crearPedido, ErrorValidacionPedido } from '../../services/pedidos.service';
 import { autenticar } from '../../services/usuarios.service';
 import type { UsuarioSesion } from '../../tipos';
+import { exigirRol } from '../autorizacion';
+import { estadoAPersistido } from '../estado-pedido';
 import type { MutationResolvers } from '../generated/resolvers-types';
 import { ejecutarIntentoLoginGraphQL } from '../seguridad';
 import { aUsuario } from '../usuario';
 import { esquemaLogin } from '../validaciones/login';
-import { esquemaNuevoPedido } from '../validaciones/pedidos';
+import { esquemaNuevoPedido, leerIdPedido } from '../validaciones/pedidos';
 
 export const Mutation: MutationResolvers = {
+  async cambiarEstadoPedido(_raiz, { id, estado }, contexto) {
+    exigirRol(contexto, 'admin', 'barista');
+    const idPedido = leerIdPedido(id);
+    let pedido;
+    try {
+      pedido = await cambiarEstadoAtomico(idPedido, estadoAPersistido(estado));
+    } catch (error) {
+      if (error instanceof ErrorTransicionPedido) {
+        throw new GraphQLError('La transición de estado no es válida.', { extensions: { code: 'BAD_USER_INPUT' } });
+      }
+      throw error;
+    }
+    if (!pedido) throw new GraphQLError('No se encontró el pedido.', { extensions: { code: 'NOT_FOUND' } });
+    return pedido;
+  },
   async login(_raiz, argumentos, contexto) {
     const identidad = await ejecutarIntentoLoginGraphQL<UsuarioSesion | GraphQLError>(contexto, async () => {
       const credenciales = esquemaLogin.safeParse(argumentos);

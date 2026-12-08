@@ -121,11 +121,17 @@ unset ORIGEN_TEST_DB_PASSWORD
 ```
 
 Para un P04 anterior que ya exista en la instancia, conservá la URL del rol
-operativo y ejecutá la actualización con ese mismo `p04_admin`.
+operativo y ejecutá las actualizaciones, en orden, con ese mismo `p04_admin`.
+Cada script aplica su migración solo si todavía no está registrada.
 
 ```bash
 "${p04_admin[@]}" -d origen_test -f tests/db/actualizar-f04.sql
+"${p04_admin[@]}" -d origen_test -f tests/db/actualizar-f06.sql
 ```
+
+`actualizar-f06.sql` agrega la restricción de estados de pedido de F06. Si la
+base tiene pedidos con estados fuera de los cinco del contrato, se detiene sin
+modificar datos e informa la cantidad.
 
 ### Ejecutar las pruebas
 

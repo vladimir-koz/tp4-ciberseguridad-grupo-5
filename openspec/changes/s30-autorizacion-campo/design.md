@@ -3,7 +3,7 @@
 ## Context
 
 - F05 (spec en revisión) expone `pedido(id)` público con `Pedido { id mesa estado items total creadoEn }` y resolvers por campo; deja fuera `cliente` y `Mesa.pedidos`.
-- F06 (spec en revisión) aporta `exigirRol(contexto, ...roles)` en `src/graphql/autorizacion.ts` (`UNAUTHENTICATED` / `FORBIDDEN`, mensajes del TP4) y `pedidos.service.ts::listar({ mesaId, estado, limit, offset })`, con orden de ID ascendente y página de S28.
+- F06 (spec en revisión) aporta `exigirRol(contexto, ...roles)` en `src/graphql/autorizacion.ts` (`UNAUTHENTICATED` / `FORBIDDEN`, mensajes del TP4) y `pedidos.service.ts::listarParaPersonal({ mesaId, estado, limit, offset })`, con orden de ID ascendente y página de S28.
 - S27 limita la profundidad a 6 y S28 valida `limit`/`offset` de cualquier lista antes de ejecutar; ambos se probaron sobre un esquema controlado porque el SDL real no tenía la relación recursiva.
 - `formatError` (F01) conserva el mensaje de los errores de resolver con código público cuando traen `path`.
 - `pedidos.cliente` es `TEXT` anulable; F04 lo recibe en `crearPedido`.
@@ -71,7 +71,7 @@ El control ocurre antes de invocar el resolver interno, que es el único que lla
 | Campo | Resolver |
 |---|---|
 | `Pedido.cliente` | `soloPersonal((pedido) => pedido.cliente ?? null)`. **Debe existir explícitamente:** sin él, el resolver por defecto de GraphQL devolvería `cliente` de la fila a cualquiera. |
-| `Mesa.pedidos` | `soloPersonal((mesa, args) => pedidos.listar({ mesaId: Number(mesa.id), estado: args.estado, ...leerPaginacion(args) }))`. Reutiliza el servicio de F06; `estado` se traduce con el mapa de estados. |
+| `Mesa.pedidos` | `soloPersonal((mesa, args) => pedidos.listarParaPersonal({ mesaId: Number(mesa.id), estado: args.estado, ...leerPaginacion(args) }))`. Reutiliza el servicio de F06; `estado` se traduce con el mapa de estados. |
 
 Las filas que llegan a `Pedido` incluyen `cliente` (la lectura de F05 selecciona esa columna), pero solo el resolver protegido la entrega. El mapper de Codegen para `Pedido` se declara con la fila real, de modo que el tipo de `Pedido.cliente` queda definido por el resolver explícito.
 
@@ -91,7 +91,7 @@ Un pedido de una lista de `Mesa.pedidos` produce un error por cada campo protegi
 | CA | Archivo | Nivel | Notas |
 |---|---|---|---|
 | S30-CA-05 | `tests/unit/s30-autorizacion-campo.test.ts` | Unitario | `soloPersonal` con los cinco perfiles y un resolver espía. |
-| S30-CA-01, S30-CA-02, S30-CA-03 | `tests/resolvers/s30-autorizacion-campo.test.ts` | Resolvers | Fábrica real, contextos de los cinco perfiles y servicios espiados (`obtener`, `listar`). CA-03 usa el SDL real con `Mesa.pedidos`. |
+| S30-CA-01, S30-CA-02, S30-CA-03 | `tests/resolvers/s30-autorizacion-campo.test.ts` | Resolvers | Fábrica real, contextos de los cinco perfiles y servicios espiados (`obtener`, `listarParaPersonal`). CA-03 usa el SDL real con `Mesa.pedidos`. |
 | S30-CA-04 | `tests/integration/s30-autorizacion-campo.test.ts` | Integración HTTP | Supertest y PostgreSQL de test; sesión de mozo por `login` de F08 (o REST, registrando cuál). |
 
 Los archivos `s30-*` entran en `npm run test:seguridad` por la selección de S27. Esta spec cubre las regresiones que S27 (tarea de seguimiento) y S28 (S28-CA-05) dejaron para la relación real, y la aserción de contacto que F05 trasladó desde `pedidos.test.ts` («GET /api/pedidos/:id devuelve el pedido con sus items», `cliente === 'Caro'`) al personal autorizado.
