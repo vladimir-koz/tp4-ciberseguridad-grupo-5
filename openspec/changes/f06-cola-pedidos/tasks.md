@@ -22,14 +22,14 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 - [ ] 1.1 Confirmar sobre `dev` actualizado que F04, F05 y (para 1.5) F08 están integrados. Revisar el mecanismo de migraciones de F04, la lectura de `Pedido` de F05, el mapa de estados existente y si F07/F09 ya crearon un helper de roles. Si algo difiere del diseño, corregir esta spec en un commit propio antes de los tests.
 - [ ] 1.2 Escribir `tests/unit/f06-estados.test.ts` (F06-CA-02 con las 25 combinaciones y F06-CA-06 con el mapa en ambos sentidos) y `tests/unit/f06-autorizacion.test.ts` (`exigirRol`). Ejecutar y registrar el fallo real o la regresión de lo que ya exista.
 - [ ] 1.3 Escribir `tests/resolvers/f06-cola.test.ts` con F06-CA-03, F06-CA-04 y F06-CA-07: contextos de los cinco perfiles, servicios espiados, códigos y mensajes, y cero llamadas al servicio en los rechazos de autorización. Ejecutar y registrar el fallo real.
-- [ ] 1.4 Escribir en `tests/integration/f06-cola.test.ts` F06-CA-01 (incluido el texto de inyección SQL como variable), F06-CA-05 (10 repeticiones con `Promise.all`) y F06-CA-06 (migración sobre una base solo con estados conocidos y otra con un estado desconocido). Ejecutar y registrar el fallo real.
+- [ ] 1.4 Escribir en `tests/integration/f06-cola.test.ts` F06-CA-01 (incluido el texto de inyección SQL como variable) y F06-CA-05 (10 repeticiones con `Promise.all`), y en `tests/integration/f06-migracion-estados.test.ts` F06-CA-06 (migración en un clúster descartable por TCP local, con una base solo con estados conocidos y otra con un estado desconocido). Ejecutar y registrar el fallo real.
 - [ ] 1.5 Agregar a `tests/integration/f06-cola.test.ts` F06-CA-08 con sesión de barista (login GraphQL de F08, o REST si F08 no está integrado, registrando cuál). Ejecutar y registrar el fallo real.
 
 ## 2. Implementación en verde
 
-- [ ] 2.1 Implementar `src/services/estados-pedido.ts` (mapa, `origenPermitido`, `esTransicionValida`) y `src/graphql/autorizacion.ts` (`exigirRol`), sin `any`. Verificar que pasan los unitarios de F06.
-- [ ] 2.2 Implementar en `pedidos.service.ts` la lista filtrada y paginada y el cambio condicional de una sentencia, conservando variantes compatibles para REST. Verificar con F06-CA-01 y F06-CA-05 y con `npm run check:security` (SQL parametrizado).
-- [ ] 2.3 Agregar la migración de estados (relevamiento y `CHECK`) en el mecanismo de F04 y verificar F06-CA-06 de integración. Confirmar que los tests REST de pedidos siguen en verde.
+- [ ] 2.1 Implementar `src/services/estados-pedido.ts` (`origenPermitido`, `esTransicionValida`, `ErrorTransicionPedido`; el mapa es el de F04) y `src/graphql/autorizacion.ts` (`exigirRol`), sin `any`. Verificar que pasan los unitarios de F06.
+- [ ] 2.2 Implementar en `pedidos.service.ts` `listarParaPersonal` y `cambiarEstadoAtomico`, sin modificar `listar` ni `cambiarEstado` de REST. Verificar con F06-CA-01 y F06-CA-05 y con `npm run check:security` (SQL parametrizado).
+- [ ] 2.3 Agregar la migración `docker/migrations/002-f06-estados.sql` (relevamiento y `CHECK`) con su registro en `migraciones_origen`, su invocación en `docker/initdb/` y el script de actualización de la base de test, y verificar F06-CA-06 de integración. Confirmar que los tests REST de pedidos siguen en verde.
 - [ ] 2.4 Agregar `Query.pedidos` y `Mutation.cambiarEstadoPedido` al SDL, regenerar con `npm run codegen` e implementar los resolvers (autorización, Zod, servicio). Verificar que pasan las pruebas de resolvers e integración sin modificar las de la fase roja.
 
 ## 3. Verificación integrada
