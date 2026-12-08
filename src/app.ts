@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { ApolloServer } from '@apollo/server';
+import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/disabled';
 import path from 'path';
 import express, { type Express, type Router } from 'express';
 import helmet from 'helmet';
@@ -119,18 +120,23 @@ interface Aplicacion {
 
 export async function crearAplicacion(): Promise<Aplicacion> {
   const typeDefs = await readFile(path.join(__dirname, 'graphql', 'schema.graphql'), 'utf8');
+  const esProduccion = config.nodeEnv === 'production';
   const apollo = new ApolloServer<ContextoGraphQL>({
     typeDefs,
     resolvers: { Query, Mutation, Producto, Pedido, ItemPedido, Mesa },
     csrfPrevention: true,
     allowBatchedHttpRequests: false,
-    hideSchemaDetailsFromClientErrors: config.nodeEnv === 'production',
+    introspection: !esProduccion,
+    hideSchemaDetailsFromClientErrors: esProduccion,
     includeStacktraceInErrorResponses: false,
     stopOnTerminationSignals: false,
     status400ForVariableCoercionErrors: true,
     formatError,
     ...opcionesDeValidacion,
-    plugins: [pluginLimiteDeCosto<ContextoGraphQL>()],
+    plugins: [
+      pluginLimiteDeCosto<ContextoGraphQL>(),
+      ...(esProduccion ? [ApolloServerPluginLandingPageDisabled()] : []),
+    ],
   });
 
   await apollo.start();

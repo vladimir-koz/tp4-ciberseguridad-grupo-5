@@ -51,10 +51,43 @@ Pasaron `npm run typecheck`, `openspec validate --all --strict` y `git diff --ch
 
 ## 2. GREEN
 
-- [ ] 2.1 Configurar la opción nativa `introspection` y el plugin `ApolloServerPluginLandingPageDisabled()` de producción en la fábrica. Preservar la configuración de transporte, los límites y el formateador único. Reejecutar las pruebas RED con sus expectativas originales.
-- [ ] 2.2 Registrar los resultados de S25-CA-01 a S25-CA-05. Confirmar que la disponibilidad de `__typename` y de consultas y mutaciones legítimas se verificó con el SDL real.
+- [x] 2.1 Configurar la opción nativa `introspection` y el plugin `ApolloServerPluginLandingPageDisabled()` de producción en la fábrica. Preservar la configuración de transporte, los límites y el formateador único. Reejecutar las pruebas RED con sus expectativas originales.
+- [x] 2.2 Registrar los resultados de S25-CA-01 a S25-CA-05. Confirmar que la disponibilidad de `__typename` y de consultas y mutaciones legítimas se verificó con el SDL real.
+
+### Evidencia GREEN del 8 de diciembre de 2026
+
+Base RED `e594297c3f77bf300d002afe61e4cb744fdcb890`, rama `feat/s25-implementacion`. Se verificaron los puertos con `ss -ltn` y la disponibilidad del P04 con `pg_isready -h 127.0.0.1 -p 5434`. Se reutilizó el P04 de `.env.test` con PostgreSQL 16.15, base `origen_test`, marca `cafeteria-origen:testing`, rol restringido `origen_test_app`, diez mesas habilitadas y fixture `199/99` deshabilitada. El rol conserva solo lectura sobre `mesas`. Las suites con base se ejecutaron con `env -u TEST_DATABASE_URL` para seleccionar el destino verificado.
+
+La fábrica de `src/app.ts` configura `introspection` según `config.nodeEnv` e instala `ApolloServerPluginLandingPageDisabled()` únicamente en producción. La modificación productiva se limita a ese archivo. Se mantuvieron el plugin de costo, las reglas de validación, el formateador y el router vigente.
+
+La batería RED se ejecutó con `--reporter=verbose` y también con `npm run test:seguridad -- s25-`. Ambas terminaron con código `0` y **11 de 11 casos aprobados**, sin cambios en las pruebas.
+
+| Criterio | Resultado observado |
+| --- | --- |
+| S25-CA-01 | **7 aprobadas**, dos compartidas con CA-04. `__schema` y `__type` devolvieron datos en desarrollo y test. En producción, el POST devolvió HTTP 400 con `GRAPHQL_VALIDATION_FAILED`, sin `data` ni ejecución del resolver de dominio. |
+| S25-CA-02 | **3 aprobadas.** El GET directo al Apollo real en producción no devolvió HTML. GET y HEAD públicos conservaron HTTP 405 y `Allow: POST`, sin invocar Apollo. El POST válido quedó cubierto por CA-03. |
+| S25-CA-03 | **1 aprobada.** En producción, la consulta autenticada y el logout devolvieron HTTP 200. `__typename` identificó `Query`, `Usuario` y `Mutation`. El identificador anterior dejó de autenticar al cerrar sesión. |
+| S25-CA-04 | **2 aprobadas**, compartidas con CA-01. Los rechazos conservaron el mensaje público y solo `extensions.code`, sin eco del documento ni del valor sintético, sugerencias o trazas. |
+| S25-CA-05 | Vitest descubrió el archivo HTTP en `seguridad` y el de resolvers en `seguridad-graphql`. La corrida filtrada ejecutó y aprobó ambos archivos. |
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Confirmar descubrimiento de S25, regresiones de transporte F01 y S31, y casos de introspección en test de S27/S28. Registrar resultados y fallos reales.
-- [ ] 3.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Confirmar que no cambiaron el SDL, Codegen, las dependencias ni las especificaciones de Conrado.
+- [x] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Confirmar descubrimiento de S25, regresiones de transporte F01 y S31, y casos de introspección en test de S27/S28. Registrar resultados y fallos reales.
+- [x] 3.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Confirmar que no cambiaron el SDL, Codegen, las dependencias ni las especificaciones de Conrado.
+
+
+### Resultados integrados
+
+Todos los comandos de verificación finalizaron con código `0`.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run typecheck` | Pasó. |
+| `npm test` | 241 aprobadas en 41 archivos. |
+| `npm run test:seguridad` | 164 aprobadas en 25 archivos, incluidos los 11 casos de S25. |
+| Selección de regresiones F01, S27, S28 y S31 registrada en RED | 36 de 36 aprobadas en 6 archivos. Conserva el transporte, los casos de introspección en test y los errores públicos. |
+| `npm run check:security` | 37 de 37 controles críticos aprobados. Permanecen los avisos previos `AUTH-13` y `CFG-05`. |
+| `openspec validate --all --strict` | 13 elementos válidos. |
+| `git diff --check` | Pasó. |
+
+El diff conserva las pruebas RED, el SDL, Codegen, los tipos generados, las dependencias y las especificaciones previas y activas de Conrado.
