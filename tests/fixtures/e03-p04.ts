@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -39,14 +39,14 @@ export async function crearP04E03(): Promise<P04E03> {
     throw new Error('El banco E03 requiere binarios nativos PostgreSQL 16.');
   }
 
-  const puerto = await puertoLibre();
-  const directorio = mkdtempSync(join(tmpdir(), 'origen-e03-red-'));
+  let puerto = await puertoLibre();
+  const directorio = mkdtempSync(join(tmpdir(), 'origen-e03-'));
   const datos = join(directorio, 'datos');
   const uploads = join(directorio, 'uploads');
   const archivoClave = join(directorio, 'clave-initdb');
   const claveAdmin = randomBytes(24).toString('hex');
   const claveApp = randomBytes(24).toString('hex');
-  const urlOperativa = `postgresql://origen_test_app:${claveApp}@127.0.0.1:${puerto}/origen_test`;
+  const urlOperativa = () => `postgresql://origen_test_app:${claveApp}@127.0.0.1:${puerto}/origen_test`;
   let cerrado = false;
 
   function cerrar(): void {
@@ -65,7 +65,7 @@ export async function crearP04E03(): Promise<P04E03> {
 
   async function conectar(rol: 'operativo' | 'preparador' = 'operativo') {
     const cliente = rol === 'operativo'
-      ? new Client({ connectionString: urlOperativa, connectionTimeoutMillis: 5000 })
+      ? new Client({ connectionString: urlOperativa(), connectionTimeoutMillis: 5000 })
       : new Client({ host: '127.0.0.1', port: puerto, database: 'origen_test', user: 'preparador',
         password: claveAdmin, connectionTimeoutMillis: 5000 });
     await cliente.connect();
@@ -82,18 +82,29 @@ export async function crearP04E03(): Promise<P04E03> {
       rmSync(archivoClave, { force: true });
     }
     const socket = process.platform === 'win32' ? '' : ' -c unix_socket_directories=';
-    const inicio = spawnSync(ejecutable('pg_ctl'), ['-D', datos, '-l', join(directorio, 'postgres.log'),
-      '-w', '-t', '30', 'start', '-o', `-c listen_addresses=127.0.0.1 -c port=${puerto}${socket}`], {
-      stdio: 'ignore', timeout: 60_000,
-    });
-    if (inicio.status !== 0) throw new Error('No inició el PostgreSQL descartable de E03.');
+    for (let intento = 1; intento <= 3; intento++) {
+      const log = join(directorio, `postgres-${intento}.log`);
+      const inicio = spawnSync(ejecutable('pg_ctl'), ['-D', datos, '-l', log,
+        '-w', '-t', '30', 'start', '-o', `-c listen_addresses=127.0.0.1 -c port=${puerto}${socket}`], {
+        stdio: 'ignore', timeout: 60_000, env: { ...process.env, LC_ALL: 'C' },
+      });
+      if (inicio.status === 0) break;
+      const puertoOcupado = existsSync(log) && readFileSync(log, 'utf8').includes('Address already in use');
+      if (!puertoOcupado || intento === 3 || existsSync(join(datos, 'postmaster.pid'))) {
+        throw new Error('No inició el PostgreSQL descartable de E03.');
+      }
+      puerto = await puertoLibre();
+    }
     const preparar = spawnSync(ejecutable('psql'), ['-X', '-q', '-v', 'ON_ERROR_STOP=1',
       '-h', '127.0.0.1', '-p', String(puerto), '-U', 'preparador', '-d', 'postgres',
       '-f', resolve('tests/db/preparar.sql')], {
       env: { ...process.env, PGPASSWORD: claveAdmin, ORIGEN_TEST_DB_PASSWORD: claveApp },
       encoding: 'utf8', timeout: 30_000,
     });
-    if (preparar.status !== 0) throw new Error(`Falló preparar.sql en el clúster E03: ${preparar.stderr}`);
+    if (preparar.status !== 0) {
+      const detalle = preparar.stderr?.replaceAll(claveAdmin, '[oculto]').replaceAll(claveApp, '[oculto]');
+      throw new Error(`Falló preparar.sql en el clúster E03: ${detalle ?? 'sin diagnóstico'}`);
+    }
     const cliente = await conectar();
     try {
       const { rows } = await cliente.query<{ apto: boolean }>(`
@@ -115,7 +126,7 @@ export async function crearP04E03(): Promise<P04E03> {
     } finally {
       await cliente.end();
     }
-    return { directorio, urlOperativa, uploads, conectar, cerrar };
+    return { directorio, urlOperativa: urlOperativa(), uploads, conectar, cerrar };
   } catch (error) {
     cerrar();
     throw error;

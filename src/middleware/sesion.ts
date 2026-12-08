@@ -144,6 +144,11 @@ export function revocarSesionesDeUsuario(idUsuario: UsuarioSesion['id']): void {
   }
 }
 
+/** Invalida el almacén del proceso al confirmar una preparación de fixtures. */
+export function revocarSesionesDePrueba(): void {
+  sesiones.clear();
+}
+
 /**
  * Borra la cookie del navegador con los mismos atributos con que se creó.
  * (No lleva `maxAge`: Express 4 lo convertiría en una fecha futura.)

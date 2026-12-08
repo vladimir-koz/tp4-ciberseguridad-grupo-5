@@ -120,11 +120,17 @@ interface Aplicacion {
 }
 
 export async function crearAplicacion(): Promise<Aplicacion> {
-  const typeDefs = await readFile(path.join(__dirname, 'graphql', 'schema.graphql'), 'utf8');
+  const typeDefs = [await readFile(path.join(__dirname, 'graphql', 'schema.graphql'), 'utf8')];
+  let mutaciones = Mutation;
+  if (config.nodeEnv === 'test') {
+    const { PreparacionE2E } = await import('./graphql/resolvers/PreparacionE2E');
+    typeDefs.push(await readFile(path.join(__dirname, 'graphql', 'schema.test.graphql'), 'utf8'));
+    mutaciones = { ...Mutation, ...PreparacionE2E };
+  }
   const esProduccion = config.nodeEnv === 'production';
   const apollo = new ApolloServer<ContextoGraphQL>({
     typeDefs,
-    resolvers: { Query, Mutation, Producto, Pedido, ItemPedido, Mesa, Resena },
+    resolvers: { Query, Mutation: mutaciones, Producto, Pedido, ItemPedido, Mesa, Resena },
     csrfPrevention: true,
     allowBatchedHttpRequests: false,
     introspection: !esProduccion,

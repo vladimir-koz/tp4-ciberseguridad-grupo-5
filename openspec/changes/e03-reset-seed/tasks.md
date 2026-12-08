@@ -42,12 +42,47 @@ Los 11 casos aprobados incluyen 10 regresiones del producto existente y una comp
 
 ## 2. GREEN
 
-- [ ] 2.1 Componer SDL y resolvers test solo en ese entorno. Generar tipos comunes y de test con Codegen. Añadir la credencial de preparación y mantener el control de origen y el formato de errores. Verificar E03-CA-01 y el rechazo de credenciales de E03-CA-02 con la fábrica real.
-- [ ] 2.2 Extraer y reutilizar el verificador P04, verificar esquema e inventario con el cliente de la transacción, cerrar la reserva y aplicar la limpieza DML en orden. Verificar el rechazo protegido, el reset repetible, el rollback y la contención de E03-CA-02, E03-CA-03, E03-CA-05 y E03-CA-07.
-- [ ] 2.3 Sembrar catálogo y cuentas con el mismo cliente de transacción y activar la revocación de sesiones tras commit. Incorporar el perfil E2E con verificación del destino antes de habilitar HTTP, escucha en loopback y carga demo omitida. Entregar `iniciarEntornoE2E()` con el procedimiento P04 nativo y cierre de recursos. Verificar E03-CA-02 y el recorrido de E03-CA-04 a E03-CA-07. Mantener las pruebas RED y registrar los resultados por criterio.
+- [x] 2.1 Componer SDL y resolvers test solo en ese entorno. Generar tipos comunes y de test con Codegen. Añadir la credencial de preparación y mantener el control de origen y el formato de errores. Verificar E03-CA-01 y el rechazo de credenciales de E03-CA-02 con la fábrica real.
+- [x] 2.2 Extraer y reutilizar el verificador P04, verificar esquema e inventario con el cliente de la transacción, cerrar la reserva y aplicar la limpieza DML en orden. Verificar el rechazo protegido, el reset repetible, el rollback y la contención de E03-CA-02, E03-CA-03, E03-CA-05 y E03-CA-07.
+- [x] 2.3 Sembrar catálogo y cuentas con el mismo cliente de transacción y activar la revocación de sesiones tras commit. Incorporar el perfil E2E con verificación del destino antes de habilitar HTTP, escucha en loopback y carga demo omitida. Entregar `iniciarEntornoE2E()` con el procedimiento P04 nativo y cierre de recursos. Verificar E03-CA-02 y el recorrido de E03-CA-04 a E03-CA-07. Mantener las pruebas RED y registrar los resultados por criterio.
+
+### Evidencia GREEN — 2026-12-08
+
+- Rama `feat/e03-implementacion`, base RED `19652e009d4135a57ebe379d8a4ebde58b5ae4e9`. Los tres archivos de casos E03 coinciden con el commit RED.
+- El SDL de test y sus resolvers se componen únicamente en test. La autorización del ejecutor precede a la adquisición de la conexión. E03 y el banco HTTP comparten el verificador efectivo y la clave de reserva de P04.
+- Reset y seed usan el mismo cliente durante cada transacción. Las cinco tablas se limpian en el orden de referencias. El seed restaura usuarios con bcrypt y reutiliza la inserción de catálogo. Cada commit confirmado invalida las sesiones del proceso.
+- El entrypoint E2E verifica el destino antes de escuchar en loopback y omite la carga demo. El lanzador reutiliza el clúster nativo del banco RED y obtiene el puerto por IPC del entrypoint real. Se comprobó el cierre repetido y, en una verificación separada, se forzó la salida del hijo antes del anuncio del puerto mediante una precarga temporal. El helper rechazó el arranque y retiró el clúster y los temporales propios.
+
+| Criterio | Aprobadas | Resultado comprobado |
+| --- | ---: | --- |
+| E03-CA-01 | 8 | SDL de test, firmas, validación de argumentos y ausencia de E03 fuera de test. |
+| E03-CA-02 | 16 | Credencial, rechazo del destino y de permisos o inventario incompatibles, arranque en loopback sin carga demo y regresión del arranque ordinario. |
+| E03-CA-03 | 1 | Reset repetible que conserva mesas y secuencias. |
+| E03-CA-04 | 2 | Catálogo y cuentas reproducibles y pedido de referencia por $17.220. |
+| E03-CA-05 | 3 | Rechazo de siembra fuera de orden, rollback de reset y seed y recuperación posterior. |
+| E03-CA-06 | 3 | Revocación tras commit y conservación de sesiones ante rollback. |
+| E03-CA-07 | 3 | Reserva, aislamiento entre clústeres y cierre repetible del entorno. |
+| **Total** | **36** | **Cero fallos y cero omisiones.** |
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run codegen` dos veces y comprobar reproducibilidad de las dos salidas. Ejecutar `npm run typecheck` y verificar el caso de Codegen F01 sobre sus tipos comunes.
-- [ ] 3.2 Ejecutar las suites E03 y comprobar el descubrimiento de su proyecto dedicado en `npm test`. Ejecutar `npm test`, `npm run test:seguridad` y `npm run check:security` con destinos de prueba verificados. Confirmar las regresiones de transporte, límites, sesiones y autorización, así como el funcionamiento conjunto de F04, F06 y F08 tras el seed.
+- [x] 3.1 Ejecutar `npm run codegen` dos veces y comprobar reproducibilidad de las dos salidas. Ejecutar `npm run typecheck` y verificar el caso de Codegen F01 sobre sus tipos comunes.
+- [x] 3.2 Ejecutar las suites E03 y comprobar el descubrimiento de su proyecto dedicado en `npm test`. Ejecutar `npm test`, `npm run test:seguridad` y `npm run check:security` con destinos de prueba verificados. Confirmar las regresiones de transporte, límites, sesiones y autorización, así como el funcionamiento conjunto de F04, F06 y F08 tras el seed.
 - [ ] 3.3 Ejecutar `npm run test:smoke:docker` en un proyecto aislado para comprobar el arranque ordinario con el SDL común. Registrar `openspec validate --all --strict`, `git diff --check`, comandos y resultados, y comprobar el ciclo de vida E03 en Linux y Windows, registrando el entorno y el resultado de cada ejecución. Documentar en el README el provisionamiento, el comando del proceso hijo, el inicio y cierre del helper y su consumo desde el setup Playwright compartido. Los recorridos y la configuración única de Playwright se prueban en E04 y E05.
+
+### Resultados integrados en Linux
+
+Linux, Node.js 24.14.0, Vitest 4.1.12 y PostgreSQL 16.15. Se ejecutaron las suites con `TEST_DATABASE_URL` de un clúster descartable creado por `crearP04E03()`, y el proyecto E03 creó sus propios destinos. Se verificó la retirada de los directorios y procesos propios al final. El P04 habitual quedó fuera de las corridas.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm test -- e03- --reporter=json --outputFile=/tmp/e03-green-19652e0-focalizada.json` | 36 aprobadas en 3 archivos. |
+| `npm test -- --reporter=json --outputFile=/tmp/e03-green-19652e0-integrada.json` | 459 aprobadas en 64 archivos, incluidas las 36 de E03 y la prueba F01 de reproducibilidad de Codegen. |
+| `npm run test:seguridad -- --reporter=json --outputFile=/tmp/e03-green-19652e0-seguridad.json` | 258 aprobadas en 32 archivos. |
+| `npm run codegen` dos veces y `npm run typecheck` | Correctos. Las dos salidas son reproducibles. Los tipos comunes coinciden con RED y los de test tienen SHA-256 `65adcef6c0531e53c1990ac281263b1da54eeeae5ab65cc8e8f582a22decb4d7`. |
+| `npm test -- e03- f01-codegen` | Verificación final del conjunto E03 y F01 Codegen, 37 aprobadas. |
+| `npm run check:security` | 37 de 37 controles críticos. Se mantienen las recomendaciones previas AUTH-13 y CFG-05. |
+| `npm run test:smoke:docker` | 1 aprobada con puerto efímero y proyecto aislado. Se retiraron sus contenedores, red y volumen. |
+| `openspec validate --all --strict` y `git diff --check` | 16 elementos válidos. Comprobación de espacios correcta. |
+
+Las suites terminaron con cero fallos y cero omisiones. El README documenta los prerrequisitos y el contrato de inicio, preparación y cierre para el setup común. Queda pendiente verificar el ciclo de vida en Windows y acordar quién integra el setup Playwright de E04 y E05. La casilla 3.3 se conserva abierta por Windows.

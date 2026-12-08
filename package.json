@@ -9,7 +9,7 @@
     "dev": "node --import tsx --watch src/server.ts",
     "codegen": "graphql-codegen --config codegen.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run --project unitarios --project resolvers --project http",
+    "test": "vitest run --project unitarios --project resolvers --project http --project e03",
     "test:seguridad": "vitest run --project seguridad --project seguridad-graphql",
     "test:todo": "vitest run",
     "check:security": "node --import tsx scripts/check-security.ts",
