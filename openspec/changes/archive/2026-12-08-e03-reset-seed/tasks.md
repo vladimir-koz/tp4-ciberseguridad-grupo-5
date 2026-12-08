@@ -2,7 +2,7 @@
 
 ## 1. RED
 
-- [ ] 1.1 Registrar la revisión de la SPEC y el SHA base. Confirmar con E04 y E05 el contrato de ejecución y quién incorpora la única configuración Playwright y el comando `test:e2e`. Verificar los prerrequisitos del procedimiento Linux y Windows, incluidos PostgreSQL 16, binarios nativos y puerto aislado. El banco RED provisiona sus destinos descartables con los scripts P04 y verifica los permisos del rol operativo.
+- [x] 1.1 Registrar la aprobación de la SPEC y el SHA base. Verificar PostgreSQL 16, sus binarios nativos y el puerto aislado en Linux. Provisionar los destinos descartables del banco RED y verificar los permisos del rol operativo. La coordinación del setup Playwright y la comprobación de Windows se transfieren a E05.
 - [x] 1.2 E03-CA-01 · En `tests/resolvers/e03-esquema.test.ts`, probar la fábrica real en test, desarrollo y producción. Verificar presencia y firma de las dos mutaciones en test, rechazo de argumentos extra, ausencia efectiva fuera de test y conservación de los errores públicos y la política de introspección. Registrar como regresión todo control que ya pase.
 - [x] 1.3 E03-CA-02 · En `tests/unit/e03-protecciones.test.ts`, cubrir la selección de URL, credencial ausente o errónea y precondiciones de identidad y privilegios con dobles de prueba. Verificar cero escrituras ante identidad, permisos, inventario o esquema incompatibles. En integración, comprobar que el entrypoint real no abre el puerto ni llama a la carga demo con un destino descartable incompatible. Con un destino válido, verificar la escucha explícita en loopback, el estado listo y tablas de fixtures vacías antes de llamar a reset y seed. Cubrir como regresión el arranque ordinario.
 - [x] 1.4 E03-CA-03 y E03-CA-04 · En `tests/integration/e03-reset-seed.test.ts`, probar dos resets, limpiar filas relacionadas en el orden de claves foráneas y conservar mesas, permisos y secuencias. Después del seed comparar el catálogo y los dos usuarios por claves funcionales, consultar precios y verificar login real y roles. Repetir los pares y comprobar las tablas vacías de pedidos, ítems y reseñas. Crear por API el pedido de referencia para verificar $17.220 y estado inicial sin incluirlo en el seed.
@@ -68,7 +68,7 @@ Los 11 casos aprobados incluyen 10 regresiones del producto existente y una comp
 
 - [x] 3.1 Ejecutar `npm run codegen` dos veces y comprobar reproducibilidad de las dos salidas. Ejecutar `npm run typecheck` y verificar el caso de Codegen F01 sobre sus tipos comunes.
 - [x] 3.2 Ejecutar las suites E03 y comprobar el descubrimiento de su proyecto dedicado en `npm test`. Ejecutar `npm test`, `npm run test:seguridad` y `npm run check:security` con destinos de prueba verificados. Confirmar las regresiones de transporte, límites, sesiones y autorización, así como el funcionamiento conjunto de F04, F06 y F08 tras el seed.
-- [ ] 3.3 Ejecutar `npm run test:smoke:docker` en un proyecto aislado para comprobar el arranque ordinario con el SDL común. Registrar `openspec validate --all --strict`, `git diff --check`, comandos y resultados, y comprobar el ciclo de vida E03 en Linux y Windows, registrando el entorno y el resultado de cada ejecución. Documentar en el README el provisionamiento, el comando del proceso hijo, el inicio y cierre del helper y su consumo desde el setup Playwright compartido. Los recorridos y la configuración única de Playwright se prueban en E04 y E05.
+- [x] 3.3 Ejecutar el smoke Docker aislado, OpenSpec estricto y la comprobación del diff. Verificar y registrar el ciclo de vida de E03 en Linux. Documentar en el README el provisionamiento, el proceso hijo y el consumo del helper de inicio y cierre. La verificación en Windows queda a cargo de E05.
 
 ### Resultados integrados en Linux
 
@@ -86,3 +86,12 @@ Linux, Node.js 24.14.0, Vitest 4.1.12 y PostgreSQL 16.15. Se ejecutaron las suit
 | `openspec validate --all --strict` y `git diff --check` | 16 elementos válidos. Comprobación de espacios correcta. |
 
 Las suites terminaron con cero fallos y cero omisiones. El README documenta los prerrequisitos y el contrato de inicio, preparación y cierre para el setup común. Queda pendiente verificar el ciclo de vida en Windows y acordar quién integra el setup Playwright de E04 y E05. La casilla 3.3 se conserva abierta por Windows.
+
+## Cierre de E03 — 2026-12-08
+
+El GREEN está registrado en `822999b`. La suite específica de E03 y la verificación final junto a Codegen de F01 confirman las mismas **36 pruebas de E03 aprobadas en Linux**, en tres archivos, con cero fallos y cero omisiones. Se usaron clústeres PostgreSQL 16.15 descartables propios. Se conservan la evidencia RED/GREEN y las demás verificaciones integradas registradas arriba.
+
+## Workflow follow-up
+
+- **Conrado, en E05**: verificar en Windows el ciclo completo del helper E03, incluido el arranque, el cierre repetido y la limpieza de su PostgreSQL 16 descartable. Windows queda pendiente. La evidencia de E03 corresponde a Linux.
+- **Conrado, en E05**: incorporar y coordinar con E04 la única configuración Playwright compartida y el comando `test:e2e`, usando el contrato de preparación de E03 documentado en el README. La configuración y los recorridos de navegador pertenecen a E04 y E05.
