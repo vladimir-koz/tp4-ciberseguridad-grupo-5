@@ -12,6 +12,36 @@ type Usuario {
   nombre: String
 }
 
+enum TipoProducto {
+  EXPRESO
+  FILTRADO
+  PASTELERIA
+}
+
+type Variedad {
+  nombre: String!
+  descripcion: String!
+}
+
+type Producto {
+  id: ID!
+  tipo: TipoProducto!
+  nombre: String!
+  tamanio: String
+  gramosCafe: Int
+  variedad: Variedad
+}
+
+input FiltroProductos {
+  tipo: TipoProducto
+  origen: String
+  texto: String
+  precioMax: Int
+}
+
 type Query {
   yo: Usuario
+  productos(filtro: FiltroProductos, limit: Int, offset: Int): [Producto!]!
+  producto(id: ID!): Producto
+  variedades: [Variedad!]!
 }

@@ -51,7 +51,8 @@ export async function listar(filtros: FiltrosCatalogo = {}): Promise<ProductoCon
   if (q) {
     // El texto buscado viaja como valor; en el SQL sólo va el marcador
     // posicional, que se reutiliza para las dos columnas.
-    valores.push(`%${q}%`);
+        // Los comodines de LIKE se escapan para buscarlos como texto.
+    valores.push(`%${q.replace(/[\\%_]/g, '\\$&')}%`);
     condiciones.push(`(nombre ILIKE $${valores.length} OR descripcion ILIKE $${valores.length})`);
   }
 
@@ -125,7 +126,6 @@ export async function eliminar(id: Id): Promise<Producto | null> {
 /** Lista las variedades disponibles en el catálogo. */
 export async function variedades(): Promise<string[]> {
   const { rows } = await db.query<{ variedad: string }>(
-    "SELECT DISTINCT variedad FROM productos WHERE variedad IS NOT NULL ORDER BY variedad"
-  );
+    "SELECT DISTINCT variedad FROM productos WHERE variedad IS NOT NULL AND activo = true ORDER BY variedad"  );
   return rows.map((r) => r.variedad);
 }
