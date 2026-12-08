@@ -15,20 +15,20 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 
 ## 1. Pruebas en rojo
 
-- [ ] 1.1 Crear `tests/fixtures/dom-minimo.ts` con un documento y elementos simulados (creación, `textContent`, hijos, `replaceChildren`, atributos, `hidden`, `dataset`, `addEventListener` y disparo de eventos). Verificar que el typecheck pasa.
-- [ ] 1.2 Escribir `tests/unit/c07-barra.test.ts` con C07-CA-01 a C07-CA-05, importando `src/public/js/barra.js` con `consultar`, temporizador y DOM inyectados. Ejecutar y registrar el fallo real (módulo inexistente).
-- [ ] 1.3 Escribir `tests/integration/c07-barra.test.ts` con C07-CA-06. Ejecutar y registrar el fallo real (404 de la página y del módulo).
+- [x] 1.1 Crear `tests/fixtures/dom-minimo.ts` con un documento y elementos simulados (creación, `textContent`, hijos, `replaceChildren`, atributos, `hidden`, `dataset`, `addEventListener` y disparo de eventos). Verificar que el typecheck pasa.
+- [x] 1.2 Escribir `tests/unit/c07-barra.test.ts` con C07-CA-01 a C07-CA-05, importando `src/public/js/barra.js` con `consultar`, temporizador y DOM inyectados. Ejecutar y registrar el fallo real (módulo inexistente).
+- [x] 1.3 Escribir `tests/integration/c07-barra.test.ts` con C07-CA-06. Ejecutar y registrar el fallo real (404 de la página y del módulo).
 
 ## 2. Implementación en verde
 
-- [ ] 2.1 Implementar `src/public/js/barra.js` (operaciones, `accionesPara`, `renderizarCola`, `crearBarra` y la conexión al DOM real), sin `fetch` propio ni `innerHTML`. Verificar que pasa `tests/unit/c07-barra.test.ts`.
-- [ ] 2.2 Crear `src/public/barra.html` sin scripts ni manejadores en línea, cargando el módulo. Verificar que pasa `tests/integration/c07-barra.test.ts`.
+- [x] 2.1 Implementar `src/public/js/barra.js` (operaciones, `accionesPara`, `renderizarCola`, `crearBarra` y la conexión al DOM real), sin `fetch` propio ni `innerHTML`. Verificar que pasa `tests/unit/c07-barra.test.ts`.
+- [x] 2.2 Crear `src/public/barra.html` sin scripts ni manejadores en línea, cargando el módulo. Verificar que pasa `tests/integration/c07-barra.test.ts`.
 - [ ] 2.3 Verificación manual: levantar la app, abrir `/barra.html`, ingresar como barista, ver la cola, avanzar un pedido y comprobar el refresco; revisar la consola del navegador sin errores de CSP. Registrar el resultado en el PR.
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales.
-- [ ] 3.2 Ejecutar `openspec validate c07-barra-pedidos --strict` y `git diff --check`, y comparar los tests con el commit RED.
+- [x] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales.
+- [x] 3.2 Ejecutar `openspec validate c07-barra-pedidos --strict` y `git diff --check`, y comparar los tests con el commit RED.
 
 ## Workflow follow-up
 
