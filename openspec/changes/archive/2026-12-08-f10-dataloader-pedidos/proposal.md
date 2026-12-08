@@ -6,7 +6,7 @@ La funcionalidad 10 de la consigna exige que una consulta de 20 pedidos con sus 
 
 ## What Changes
 
-- Agregar `src/graphql/loaders.ts` con loaders por petición para ítems por pedido, productos por ID (incluidos los dados de baja), mesas por ID y pedidos por mesa con sus argumentos de filtro y página.
+- Agregar `src/graphql/loaders.ts` con loaders por petición para ítems por pedido, productos por ID (incluidos los dados de baja), referencia de mesa por pedido y pedidos por mesa con sus argumentos de filtro y página.
 - Crear un juego de loaders nuevo en cada petición, dentro del contexto de GraphQL, para que el caché nunca se comparta entre usuarios.
 - Reemplazar las lecturas por elemento de `Pedido.items`, `ItemPedido.producto`, `Pedido.mesa` y `Mesa.pedidos` por los loaders, manteniendo la autorización de S30 antes de invocarlos.
 - Agregar a los servicios lecturas por lote parametrizadas (`= ANY($1)`) que conservan el orden de las claves y devuelven vacío o `null` para las claves sin datos.
@@ -24,7 +24,7 @@ Ninguna. `seguimiento-pedidos`, `cola-pedidos` y `autorizacion-por-campo` conser
 
 ## Impact
 
-- Código: nuevo `src/graphql/loaders.ts`; `src/graphql/contexto.ts` agrega `loaders` al contexto; resolvers de `Pedido`, `ItemPedido` y `Mesa`; lecturas por lote en `pedidos.service.ts`, `catalogo.service.ts` y el servicio de mesas de F04.
+- Código: nuevo `src/graphql/loaders.ts`; `src/graphql/contexto.ts` agrega `loaders` al contexto; resolvers de `Pedido`, `ItemPedido` y `Mesa`; lecturas por lote en `pedidos.service.ts`, `catalogo.service.ts` y `mesas.service.ts` (referencias de mesa de F04).
 - Dependencias: `dataloader@2.2.3` fijado (candidato P05), coordinando el lockfile con Vladimir.
 - Pruebas: unitarios de las funciones de lote, resolvers con contextos separados y conteo de loaders invocados, e integración HTTP con PostgreSQL de test que cuenta las consultas reales.
 - Dependencias de tareas: S30 integrado (y por él F04, F05 y F06). C07 y E05 se apoyan en la cola ya agrupada.

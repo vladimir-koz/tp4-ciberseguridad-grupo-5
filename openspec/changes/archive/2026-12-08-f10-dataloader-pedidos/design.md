@@ -2,7 +2,7 @@
 
 ## Context
 
-- F05 (spec integrada) resuelve por campo: `Pedido.items` → `pedidos.listarItems(pedidoId)`, `ItemPedido.producto` → `catalogo.obtener(productoId)` (incluye productos dados de baja), `Pedido.mesa` → lectura de mesa por `mesa_id` de F04.
+- F05 (spec integrada) resuelve por campo: `Pedido.items` → `pedidos.listarItems(pedidoId)`, `ItemPedido.producto` → `catalogo.obtener(productoId)` (incluye productos dados de baja), `Pedido.mesa` → `mesas.referenciaDePedido(pedido.id)` de F04, que distingue mesa, retiro confirmado, texto histórico pendiente y pedido sin dato. Un `mesa_id` nulo no implica retiro.
 - F06 (spec integrada) lista pedidos con `pedidos.listarParaPersonal({ mesaId, estado, limit, offset })`, orden de ID ascendente y página de S28.
 - S30 (spec en revisión) agrega `Mesa.pedidos` y `Pedido.cliente` envueltos con `soloPersonal`, que controla el rol antes del resolver interno.
 - `src/graphql/contexto.ts::crearContexto` arma `{ req, res, usuario }` por petición. Las consultas pasan por `src/db.ts::query`, que delega en `pool.query`.
@@ -28,15 +28,17 @@ La motivación está en [proposal.md](proposal.md) y el contrato en la [spec](sp
 
 ## Decisions
 
-### Loaders (`src/graphql/loaders.ts`)
+### Loaders (`src/graphql/loaders.ts` y `src/graphql/lecturas.ts`)
 
-`crearLoaders(lecturas = lecturasReales)` devuelve un objeto nuevo en cada llamada:
+`loaders.ts` no importa servicios: define `LecturasPorLote`, las funciones de lote y `crearLoaders(lecturas)`, así se prueba sin configuración de PostgreSQL. `lecturas.ts` importa los servicios de forma estática y exporta `lecturasPorLote` (la aplicación), `lecturasPorElemento` y `loadersDe`. Los imports son estáticos a propósito: con `import()` dinámico, `vi.mock` no intercepta de forma confiable las cargas concurrentes y las pruebas de resolvers mezclaban el módulo simulado con el real.
+
+`crearLoaders(lecturas)` devuelve un objeto nuevo en cada llamada:
 
 | Loader | Clave | Valor | Lectura por lote |
 |---|---|---|---|
 | `itemsPorPedido` | `pedidoId: number` | `FilaItem[]` (vacío si no hay) | `pedidos.listarItemsDePedidos(ids)`: `WHERE pedido_id = ANY($1::int[]) ORDER BY pedido_id, id` |
 | `productoPorId` | `productoId: number` | `Producto \| null` | `catalogo.obtenerPorIds(ids)`: `WHERE id = ANY($1::int[])`, **sin** filtrar `activo` |
-| `mesaPorId` | `mesaId: number` | `Mesa \| null` | `mesas.obtenerPorIds(ids)` (servicio de F04) |
+| `referenciaMesaPorPedido` | `pedidoId: number` | `ReferenciaMesaPedido \| null` | `mesas.referenciasDePedidos(ids)`: la misma consulta de `referenciaDePedido` con `WHERE p.id = ANY($1::int[])` |
 | `pedidosPorMesa` | `{ mesaId, estado, limit, offset }` | `FilaPedido[]` | `pedidos.listarPorMesas(mesaIds, { estado, limit, offset })`, una consulta por combinación de argumentos |
 
 Cada función de lote arma un `Map` con lo leído y devuelve `claves.map(…)`, así respeta el orden y completa faltantes con `[]` o `null`. Las funciones de lote se exportan para probarlas con una lectura simulada (F10-CA-02). `pedidosPorMesa` usa `cacheKeyFn: JSON.stringify` y agrupa las claves por `(estado, limit, offset)` dentro del lote.
@@ -56,7 +58,7 @@ Da el mismo resultado que `listarParaPersonal` de F06 aplicado a cada mesa por s
 
 ### Contexto por petición
 
-`ContextoGraphQL` suma `loaders: Loaders` y `crearContexto` llama a `crearLoaders()` en cada petición. El caché de DataLoader vive lo que dura la petición: dos usuarios nunca comparten resultados (F10-CA-03). Los tests que construyen contextos usan `crearContexto` o un helper común que lo invoca, para no armar contextos sin loaders.
+`ContextoGraphQL` suma `loaders: Loaders` y `crearContexto` los crea en cada petición como propiedad propia. Apollo copia el contexto de forma superficial por operación (`cloneObject`), así que la copia comparte las mismas instancias. El caché de DataLoader vive lo que dura la petición: dos usuarios nunca comparten resultados (F10-CA-03). Los resolvers obtienen los loaders con `loadersDe(contexto)`. Si el contexto no los trae (contextos armados a mano en pruebas anteriores), `loadersDe` los crea con `lecturasPorElemento`, un adaptador que resuelve cada lote con las lecturas por elemento previas a F10 (`listarItems`, `catalogo.obtener`, `referenciaDePedido`, `listarParaPersonal`). Así esas pruebas conservan sus dobles y sus expectativas sin modificarse. Las peticiones reales siempre pasan por `crearContexto`, que usa las lecturas por lote.
 
 ### Resolvers
 
@@ -64,7 +66,7 @@ Da el mismo resultado que `listarParaPersonal` de F06 aplicado a cada mesa por s
 |---|---|---|
 | `Pedido.items` | `listarItems(pedido.id)` | `loaders.itemsPorPedido.load(pedido.id)` |
 | `ItemPedido.producto` | `catalogo.obtener(item.producto_id)` | `loaders.productoPorId.load(item.producto_id)`; si es `null`, error interno (la FK garantiza que existe) |
-| `Pedido.mesa` | lectura por `mesa_id` | `mesa_id === null ? null : loaders.mesaPorId.load(mesa_id)` |
+| `Pedido.mesa` | `referenciaDePedido(pedido.id)` | `referenciaVenta ?? loaders.referenciaMesaPorPedido.load(pedido.id)`, con la misma traducción a mesa, retiro (`null`) o error interno |
 | `Mesa.pedidos` | `soloPersonal(… listarParaPersonal(…))` | `soloPersonal(… loaders.pedidosPorMesa.load({ mesaId, estado, ...leerPaginacion(args) }))` |
 
 La autorización de S30 queda **fuera** del loader: `soloPersonal` corre antes de `load`, así que un anónimo nunca dispara la lectura.
@@ -87,7 +89,7 @@ DataLoader agrupa las cargas pedidas en el mismo ciclo del event loop, y GraphQL
 | CA | Archivo | Nivel | Notas |
 |---|---|---|---|
 | F10-CA-02 | `tests/unit/f10-loaders.test.ts` | Unitario | Funciones de lote con lecturas simuladas (`vi.fn`). |
-| F10-CA-03, F10-CA-04 | `tests/resolvers/f10-loaders.test.ts` | Resolvers | Fábrica real, contextos de `crearContexto` y loaders espiados (`vi.spyOn(loader, 'load')`). |
+| F10-CA-03, F10-CA-04 | `tests/resolvers/f10-loaders.test.ts` | Resolvers | Servidor con el SDL y los resolvers reales, contextos con `loaders` propios y loaders espiados (`vi.spyOn(loader, 'load')`). |
 | F10-CA-01, F10-CA-05 | `tests/integration/f10-n-mas-uno.test.ts` | Integración HTTP | PostgreSQL de test con 20 pedidos en 5 mesas; sesión de personal; conteo con `pool.query`. Registrar los conteos de la fase roja (sin loaders) y de la verde. |
 
 Las demás pruebas de F05, F06 y S30 quedan como regresión: el contrato no cambia, solo cómo se lee.
