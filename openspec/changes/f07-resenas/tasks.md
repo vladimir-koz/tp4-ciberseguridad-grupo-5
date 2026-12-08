@@ -107,3 +107,22 @@
     ## Workflow follow-up
 
     - C08 debe retirar las rutas REST de reseñas. Su verificación integrada comprueba que se han retirado `POST /api/comentarios` y `DELETE /api/comentarios/:id`, que permitían publicar con autor arbitrario y eliminar sin autorización por rol.
+
+## Integración de F05 con F07 — 2026-12-08
+
+Se verificó el merge en curso de `origin/dev` (`a0886422d493ac8104234d126d8490b97b7e1827`) sobre `feat/f07-implementacion` (`89b75e0d86162b13c0cef7be6dc8854984b06519`). La resolución existente de `Query.ts` conserva `pedido` y `resenas`. El SDL integrado conserva las firmas y los tipos de ambos cambios.
+
+La suite del resolver F05 se detenía antes de ejecutar casos. Al importar `Query.ts`, el servicio real de comentarios cargaba `db.ts` y `config.ts`, que exige `TEST_DATABASE_URL`. Se añadió un mock de `comentarios.listar` en esa suite para conservar su aislamiento. Las expectativas originales se conservaron. Los casos HTTP de ambos cambios usaron exclusivamente P04 verificado en `127.0.0.1:5434`, con PostgreSQL 16.15, base `origen_test`, rol `origen_test_app` y fixture F04.
+
+| Comando | Resultado |
+| --- | --- |
+| `env -u TEST_DATABASE_URL npx --no-install vitest run --project resolvers tests/resolvers/f05-seguimiento.test.ts` | Reprodujo el fallo de importación antes del ajuste. Después del mock, aprobó los 10 casos sin configurar la base. |
+| `npm run codegen` | Correcto. Reprodujo el archivo generado ya presente, SHA-256 `8659dbe94e570d62a60c9cd26cf12e22af6e3603a881f004aa4c0f94eb3099e6`. |
+| `npm run typecheck` | Correcto. |
+| `npm test -- --reporter=json --outputFile=/tmp/f05-f07-merge-integrada-89b75e0.json` | 48 archivos y 349 casos aprobados, incluidos los 26 de F05 y los 82 de F07. Cero fallos y omisiones. |
+| `npm run test:seguridad -- --reporter=json --outputFile=/tmp/f05-f07-merge-seguridad-89b75e0.json` | 29 archivos y 246 casos aprobados, incluidos los 82 de F07. Cero fallos y omisiones. |
+| `npm run check:security` | 37 de 37 controles críticos aprobados. Continúan las dos recomendaciones previas, AUTH-13 y CFG-05. |
+| `openspec validate --all --strict` | 13 elementos válidos, incluido el seguimiento de pedidos consolidado. |
+| `git diff --check`, `git diff --cached --check` y `git diff HEAD --check` | Correctos. El índice previo y el merge en curso se conservaron. |
+
+Las comprobaciones no detectaron incompatibilidades adicionales.

@@ -111,11 +111,17 @@ export type Producto = {
 
 export type Query = {
   __typename?: 'Query';
+  pedido?: Maybe<Pedido>;
   producto?: Maybe<Producto>;
   productos: Array<Producto>;
   resenas: Array<Resena>;
   variedades: Array<Variedad>;
   yo?: Maybe<Usuario>;
+};
+
+
+export type QueryPedidoArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -327,6 +333,7 @@ export type ProductoResolvers<ContextType = ContextoGraphQL, ParentType extends 
 };
 
 export type QueryResolvers<ContextType = ContextoGraphQL, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
+  pedido?: Resolver<Maybe<ResolversTypes['Pedido']>, ParentType, ContextType, RequireFields<QueryPedidoArgs, 'id'>>;
   producto?: Resolver<Maybe<ResolversTypes['Producto']>, ParentType, ContextType, RequireFields<QueryProductoArgs, 'id'>>;
   productos?: Resolver<Array<ResolversTypes['Producto']>, ParentType, ContextType, Partial<QueryProductosArgs>>;
   resenas?: Resolver<Array<ResolversTypes['Resena']>, ParentType, ContextType, Partial<QueryResenasArgs>>;
