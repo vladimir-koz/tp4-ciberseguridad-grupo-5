@@ -63,10 +63,13 @@ export async function inicializarBase(): Promise<void> {
     );
   }
 
-  // --- Catálogo -------------------------------------------------------------
+  await insertarCatalogo(db.query);
+}
+
+export async function insertarCatalogo(ejecutar: (sql: string, parametros: unknown[]) => Promise<unknown>): Promise<void> {
   for (const producto of CATALOGO) {
-    await db.query(
-      `INSERT INTO productos
+    await ejecutar(
+      `INSERT INTO public.productos
          (nombre, tipo, variedad, tamano, gramos, precio_base, precio_por_gramo, descripcion)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (nombre) DO NOTHING`,

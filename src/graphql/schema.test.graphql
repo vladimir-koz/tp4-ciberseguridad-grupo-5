@@ -1,0 +1,4 @@
+extend type Mutation {
+  resetear: Boolean!
+  sembrar: Boolean!
+}

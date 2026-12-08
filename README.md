@@ -155,6 +155,47 @@ Docker de desarrollo conserva su base y sus credenciales.
 Si usaste el clúster descartable, cerralo al terminar con
 `"$bin_pg16/pg_ctl" -D "$p04_temporal/datos" -w stop -m fast`.
 
+### Entorno E2E descartable (E03)
+
+Desde la raíz, usá la versión de Node.js indicada arriba y agregá el directorio
+de binarios de PostgreSQL 16 al `PATH`. Comprobá `pg_config --version` y
+`pg_config --bindir`. El lanzador usa los binarios nativos `initdb`, `pg_ctl`
+y `psql` de esa instalación y provisiona P04 con `tests/db/preparar.sql`.
+Usa directorios temporales, credenciales efímeras y un puerto TCP local propio
+para cada corrida. El helper requiere que el usuario del sistema pueda iniciar
+un clúster local de PostgreSQL.
+
+En el setup compartido, importar `iniciarEntornoE2E` de
+`tests/fixtures/entorno-e2e.ts` y llamarlo una vez por corrida. Devuelve
+`{ baseURL, tokenFixtures, cerrar }` tras comprobar `GET /api/salud`. El
+lanzador ejecuta `node --import tsx src/server.ts` como proceso hijo con
+`NODE_ENV=test`, la conexión descartable y `E2E_FIXTURES_TOKEN`. El
+servidor comprueba el destino efectivo antes de escuchar en un puerto
+efímero de `127.0.0.1` y omite la carga demo.
+
+Antes de cada recorrido, usar el cliente HTTP del ejecutor contra
+`${baseURL}/graphql`. Enviar POST JSON del mismo origen con
+`X-E2E-Fixtures-Token` igual a `tokenFixtures`, primero con
+`mutation PrepararReset { resetear }` y luego con
+`mutation PrepararSeed { sembrar }`. En cada respuesta comprobar HTTP 200,
+ausencia de `errors` y el campo correspondiente en `true`. Las dos
+mutaciones confirman por separado. Si una respuesta es incierta, repetir
+el par completo antes de continuar.
+
+El catálogo usa los productos TP4. Las cuentas de fixture son
+`e2e_cliente` / `cliente-e03-solo-test` y
+`e2e_barista` / `barista-e03-solo-test`. Los casos crean sus pedidos por
+la API. El token de preparación queda en el ejecutor. Las páginas usan el
+login habitual. Cada corrida usa una instancia y una base propias, con un
+caso a la vez y las peticiones del caso anterior ya terminadas.
+
+Al finalizar, esperar `cerrar()` en el teardown común. Se puede invocar
+más de una vez. El helper detiene la API y el clúster, y retira sus
+temporales. También ejecuta ese cierre si el arranque queda a medias. Si
+no se confirma el cierre de PostgreSQL, el error informa el directorio
+del clúster descartable para su recuperación. E04 y E05 mantienen una
+única configuración Playwright que consume este contrato.
+
 ## Desarrollo con OpenSpec
 
 Instalá OpenSpec 1.16.1 como herramienta de desarrollo con Node.js 22.12 o superior:

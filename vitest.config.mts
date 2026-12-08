@@ -41,6 +41,7 @@ export default defineConfig({
         test: {
           ...opcionesHttp,
           name: 'http',
+          exclude: ['tests/integration/e03-reset-seed.test.ts'],
           include: [
             'tests/productos.test.ts',
             'tests/pedidos.test.ts',
@@ -48,6 +49,16 @@ export default defineConfig({
             'tests/reportes.test.ts',
             'tests/integration/**/*.test.ts',
           ],
+        },
+      },
+      {
+        resolve: resolverComoEnProduccion,
+        test: {
+          name: 'e03',
+          include: ['tests/integration/e03-reset-seed.test.ts'],
+          fileParallelism: false,
+          testTimeout: 60_000,
+          hookTimeout: 120_000,
         },
       },
       {

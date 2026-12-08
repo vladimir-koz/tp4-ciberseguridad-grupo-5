@@ -5,19 +5,32 @@ import config from './config';
 import { pool } from './db';
 import { inicializarBase } from './inicializar';
 import { cerrarLimitadorLogin } from './services/limite-intentos-login';
+import { tokenFixturesValido, verificarDestinoE03 } from './services/preparacion-e2e';
 
 export async function arrancar(): Promise<void> {
-  try {
-    await inicializarBase();
-    console.log('[origen] datos iniciales verificados en la base de datos');
-  } catch (err) {
-    console.error('[origen] no se pudieron cargar los datos iniciales:', (err as Error).message);
-  }
-
+  const token = config.tokenFixturesE2E;
+  const perfilE2E = config.nodeEnv === 'test' && token !== undefined;
   let aplicacion: Awaited<ReturnType<typeof crearAplicacion>>;
   try {
+    if (perfilE2E) {
+      if (!tokenFixturesValido(token)) throw new Error('La credencial de preparación E2E no es válida.');
+      const cliente = await pool.connect();
+      try {
+        await verificarDestinoE03(cliente);
+      } finally {
+        cliente.release();
+      }
+    } else {
+      try {
+        await inicializarBase();
+        console.log('[origen] datos iniciales verificados en la base de datos');
+      } catch (error) {
+        console.error('[origen] no se pudieron cargar los datos iniciales:', (error as Error).message);
+      }
+    }
     aplicacion = await crearAplicacion();
   } catch (error) {
+    cerrarLimitadorLogin();
     await pool.end();
     throw error;
   }
@@ -45,6 +58,11 @@ export async function arrancar(): Promise<void> {
   function quitarManejadores(): void {
     process.off('SIGTERM', detener);
     process.off('SIGINT', detener);
+    if (perfilE2E) {
+      process.off('message', atenderLanzador);
+      process.off('disconnect', detener);
+      if (process.connected) process.disconnect?.();
+    }
   }
 
   function cerrar(): Promise<void> {
@@ -58,11 +76,20 @@ export async function arrancar(): Promise<void> {
     });
   }
 
+  function atenderLanzador(mensaje: unknown): void {
+    if (mensaje === 'e03:cerrar') detener();
+  }
+
+  if (perfilE2E && process.connected) {
+    process.on('message', atenderLanzador);
+    process.once('disconnect', detener);
+  }
   process.on('SIGTERM', detener);
   process.on('SIGINT', detener);
   try {
     const escuchando = once(servidor, 'listening');
-    servidor.listen(config.port);
+    if (perfilE2E) servidor.listen(0, '127.0.0.1');
+    else servidor.listen(config.port);
     await escuchando;
   } catch (error) {
     await cerrar();
@@ -70,7 +97,13 @@ export async function arrancar(): Promise<void> {
   }
 
   const direccion = servidor.address();
-  const puertoHost = process.env.APP_PORT || (typeof direccion === 'object' && direccion?.port) || config.port;
+  const puertoReal = typeof direccion === 'object' && direccion ? direccion.port : config.port;
+  if (perfilE2E && process.connected) {
+    process.send?.({ tipo: 'e03:listo', puerto: puertoReal }, error => {
+      if (error) detener();
+    });
+  }
+  const puertoHost = perfilE2E ? puertoReal : process.env.APP_PORT || puertoReal;
   console.log(`[origen] Cafetería Origen escuchando en http://localhost:${puertoHost}`);
   console.log(`[origen] panel de administración: http://localhost:${puertoHost}/admin.html`);
 }
