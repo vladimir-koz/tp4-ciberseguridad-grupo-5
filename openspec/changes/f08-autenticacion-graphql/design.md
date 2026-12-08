@@ -80,6 +80,12 @@ Para CA-10, usar el mismo agente y el mismo origen. Obtener un token con `GET /a
 
 La operación interna de revocación no requiere una petición ni emite cookies a otros clientes. Las cookies de sesiones revocadas quedan inservibles en el servidor y se limpian cuando se ejecute logout. La visibilidad se garantiza en la siguiente lectura de identidad, incluidas lecturas posteriores de la misma petición. El alcance sigue siendo el almacén en memoria del proceso actual.
 
+#### Contrato implementado para los consumidores
+
+- `ContextoGraphQL.usuario` conserva el tipo `UsuarioSesion | null`. El getter vive en el prototipo para seguir activo cuando Apollo copia el contexto. Cada lectura usa `obtenerSesion(req)` y verifica la entrada vigente del almacén. Los guardas pueden seguir leyendo la propiedad al entrar al resolver o campo.
+- `crearSesion` reemplaza el identificador efectivo, y `destruirSesion` lo invalida y registra ausencia explícita de sesión para esa petición. El middleware mantiene ese estado por `Request` y conserva la cabecera de entrada. Cada alta o limpieza sustituye solo la instrucción `Set-Cookie` de `sid`. Si falla un campo posterior, la sesión y la cookie del login que ya tuvo éxito siguen vigentes.
+- `revocarSesionesDeUsuario(idUsuario: UsuarioSesion['id']): void`, en `src/middleware/sesion.ts`, elimina las sesiones de ese usuario en el almacén del proceso. Se puede invocar repetidamente. Los contextos ya creados observan `null` en su siguiente lectura si se revocó su sesión. F09 decide cuándo invocar la frontera después de confirmar un cambio de rol. F06, F07, F09 y S30 conservan sus propios guardas y permisos.
+
 ### Descubrimiento de pruebas de seguridad
 
 Los proyectos de `npm run test:seguridad` no incluyen archivos `f08-*.test.ts` con sus patrones actuales. En RED, agregar únicamente `tests/integration/f08-*.test.ts` al `include` de `seguridad` y `tests/{unit,resolvers}/f08-*.test.ts` al de `seguridad-graphql` en `vitest.config.mts`. Conservar los patrones y la preparación P04 del banco actual. Con los archivos ya escritos, listar ambos proyectos con `vitest list --filesOnly` y confirmar que la integración aparece en `seguridad`, y los dos unitarios y el archivo de resolvers en `seguridad-graphql`. La corrida `npm run test:seguridad -- f08-` permite observar sus resultados RED y verificar el descubrimiento antes del GREEN.

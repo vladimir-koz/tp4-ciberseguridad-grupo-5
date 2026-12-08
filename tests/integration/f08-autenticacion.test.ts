@@ -10,7 +10,10 @@ import * as usuarios from '../../src/services/usuarios.service';
 
 const { entorno } = vi.hoisted(() => ({ entorno: { nodeEnv: 'development' } }));
 vi.mock(import('../../src/config'), async (importOriginal) => ({
-  default: { ...(await importOriginal()).default, nodeEnv: entorno.nodeEnv },
+  default: {
+    ...(await importOriginal()).default,
+    get nodeEnv() { return entorno.nodeEnv; },
+  },
 }));
 
 const cuenta = ' f08_cuenta ';

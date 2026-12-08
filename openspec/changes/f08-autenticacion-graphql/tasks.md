@@ -64,11 +64,49 @@ Pasaron `npm run typecheck`, `openspec validate --all --strict` y `git diff --ch
 
 ## 2. GREEN
 
-- [ ] 2.1 Añadir las firmas aprobadas al SDL y regenerar mediante Codegen. Incorporar Zod y el mapeo compartido de `UsuarioSesion` a `Usuario`. Integrar `login` con el adaptador S26 y el servicio existente, y aplicar el contrato de errores F01/S31.
-- [ ] 2.2 Reutilizar los helpers para resolver el `sid` efectivo por petición, invalidar sesiones, emitir la actualización final de cookie y exponer la lectura viva de `contexto.usuario`. Implementar logout idempotente y la operación interna de revocación. Preservar REST y sus atributos.
-- [ ] 2.3 Reejecutar todos los casos RED con sus expectativas originales y registrar los resultados por criterio. Confirmar que el esquema y los observadores de prueba no se publican en el SDL productivo.
+- [x] 2.1 Añadir las firmas aprobadas al SDL y regenerar mediante Codegen. Incorporar Zod y el mapeo compartido de `UsuarioSesion` a `Usuario`. Integrar `login` con el adaptador S26 y el servicio existente, y aplicar el contrato de errores F01/S31.
+- [x] 2.2 Reutilizar los helpers para resolver el `sid` efectivo por petición, invalidar sesiones, emitir la actualización final de cookie y exponer la lectura viva de `contexto.usuario`. Implementar logout idempotente y la operación interna de revocación. Preservar REST y sus atributos.
+- [x] 2.3 Reejecutar todos los casos RED con sus expectativas originales y registrar los resultados por criterio. Confirmar que el esquema y los observadores de prueba no se publican en el SDL productivo.
+
+### Evidencia GREEN del 8 de diciembre de 2026
+
+Base RED `483c7d0572ac76cafd3bbe4a08511b629c5b42bf`, rama `feat/f08-implementacion`. Antes de ejecutar pruebas se verificaron los puertos con `ss -ltn` y `pg_isready -h 127.0.0.1 -p 5434`. Las consultas de lectura confirmaron PostgreSQL 16.15, base `origen_test`, marca `cafeteria-origen:testing`, rol restringido `origen_test_app` con solo lectura sobre `mesas`, diez mesas habilitadas y fixture `199/99` deshabilitada. Se reutilizó ese P04. Las baterías HTTP usaron `env -u TEST_DATABASE_URL` para tomar el destino de `.env.test`.
+
+La primera corrida dio 29 de 32 casos aprobados. Los dos casos seriales de resolvers mostraron que Apollo copia las propiedades propias del contexto y conserva su prototipo, por lo que el getter inicial se convertía en un valor fijo. El getter de `usuario` pasó al prototipo del contexto. El caso de producción conservaba la copia del modo desarrollo de su mock de Vitest después de recargar los módulos. Se ajustó solo el acceso a `nodeEnv` en esa fixture y se conservaron los datos P04 y todas las expectativas RED.
+
+La batería RED de cuatro archivos, ejecutada con `--reporter=verbose`, terminó con código `0` y **32 de 32 casos aprobados**.
+
+| Criterio | Resultado observado |
+| --- | --- |
+| F08-CA-01 | **3 aprobadas**, una compartida con CA-10. Login y `yo` proyectaron el DTO público. REST reconoció la cookie y los cierres repetidos invalidaron el identificador anterior. |
+| F08-CA-02 | **2 aprobadas.** Ambos errores devolvieron `UNAUTHENTICATED`, el mismo mensaje y `data: null`. La sesión previa siguió válida y no hubo una cookie nueva. |
+| F08-CA-03 | **3 aprobadas.** Se regeneró el identificador, se conservó la sesión independiente y se comprobaron los bordes de 30 minutos y 8 horas. |
+| F08-CA-04 | **6 aprobadas.** La identidad se actualizó entre campos seriales y se invalidaron los identificadores intermedios. Cada respuesta conservó solo la actualización final de `sid` y las otras cookies. Un segundo login fallido devolvió `data: null` y la cookie del primero siguió autenticando a su usuario. |
+| F08-CA-05 | **2 aprobadas.** Se conservaron los atributos de alta y borrado, incluido `Secure` en producción. |
+| F08-CA-06 | **2 aprobadas.** REST y GraphQL compartieron los cinco fallos en ambos órdenes. S26 bloqueó antes de autenticar y los campos omitidos por nulabilidad no consumieron cupo. |
+| F08-CA-07 | **1 aprobada.** El servicio recibió las credenciales exactas, usó una consulta parametrizada y comprobó bcrypt. El hash quedó fuera de los DTO. |
+| F08-CA-08 | **6 aprobadas.** Los rechazos de coerción no reservaron cupo. Zod corrió dentro del intento admitido, rechazó cadenas vacías sin autenticar y conservó los espacios significativos. |
+| F08-CA-09 | **2 aprobadas.** La revocación eliminó las sesiones objetivo y los contextos existentes observaron el cambio. La sesión ajena siguió vigente. |
+| F08-CA-10 | **6 aprobadas**, una compartida con CA-01. Los rechazos de transporte y de alias carecieron de efectos, el fallo interno devolvió el mensaje genérico y los tokens CSRF anteriores a login y logout se rechazaron. Los renovados permitieron el mismo pedido REST. |
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run codegen` dos veces y comprobar reproducibilidad. Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Confirmar que la suite de seguridad incluye los cuatro archivos F08 y las regresiones F01, S26, S27–S29, S31, S32 y REST de sesión y CSRF.
-- [ ] 3.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Verificar el contrato de identidad y revocación para F06, F07, F09 y S30, y conservar intactos sus artefactos de especificación.
+- [x] 3.1 Ejecutar `npm run codegen` dos veces y comprobar reproducibilidad. Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`. Confirmar que la suite de seguridad incluye los cuatro archivos F08 y las regresiones F01, S26, S27–S29, S31, S32 y REST de sesión y CSRF.
+- [x] 3.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Verificar el contrato de identidad y revocación para F06, F07, F09 y S30, y conservar intactos sus artefactos de especificación.
+
+
+### Resultados integrados
+
+Todos los comandos de verificación finalizaron con código `0`.
+
+| Comando | Resultado |
+| --- | --- |
+| `npm run codegen`, dos veces | El archivo generado fue idéntico en ambas ejecuciones. SHA-256 `0b95345e65b131b1d23e571f617568fb99b86560bc6402c897f3e1016453ed07`. |
+| `npm run typecheck` | Pasó. |
+| `npm test` | 230 aprobadas en 39 archivos. |
+| `npm run test:seguridad` | 153 aprobadas en 23 archivos. |
+| `npm exec -- vitest list --filesOnly --project seguridad --project seguridad-graphql f08-` y `npm run test:seguridad -- f08-` | Los cuatro archivos F08 fueron descubiertos. Los 32 casos aprobaron en los proyectos de seguridad. |
+| `npm run check:security` | 37 de 37 controles críticos aprobados. Avisos previos `AUTH-13` y `CFG-05`. |
+| `openspec validate --all --strict` y `git diff --check` | Pasaron. OpenSpec informó 12 elementos válidos. |
+
+Se conservaron el transporte y las regresiones de F01, S26, S27–S29, S31 y S32, y los controles REST de sesión y CSRF. El diseño documenta la lectura viva y la revocación interna para los consumidores posteriores. Sus especificaciones y operaciones permanecen fuera del diff.

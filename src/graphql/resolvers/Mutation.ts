@@ -1,9 +1,51 @@
 import { GraphQLError } from 'graphql';
+import { crearSesion, destruirSesion, limpiarCookieSesion } from '../../middleware/sesion';
 import { crearPedido, ErrorValidacionPedido } from '../../services/pedidos.service';
+import { autenticar } from '../../services/usuarios.service';
+import type { UsuarioSesion } from '../../tipos';
 import type { MutationResolvers } from '../generated/resolvers-types';
+import { ejecutarIntentoLoginGraphQL } from '../seguridad';
+import { aUsuario } from '../usuario';
+import { esquemaLogin } from '../validaciones/login';
 import { esquemaNuevoPedido } from '../validaciones/pedidos';
 
 export const Mutation: MutationResolvers = {
+  async login(_raiz, argumentos, contexto) {
+    const identidad = await ejecutarIntentoLoginGraphQL<UsuarioSesion | GraphQLError>(contexto, async () => {
+      const credenciales = esquemaLogin.safeParse(argumentos);
+      if (!credenciales.success) {
+        return {
+          resultado: 'fallo',
+          valor: new GraphQLError('El usuario y la contraseña son obligatorios.', {
+            extensions: { code: 'BAD_USER_INPUT' },
+          }),
+        };
+      }
+
+      const usuario = await autenticar(credenciales.data.usuario, credenciales.data.contrasena);
+      if (!usuario) {
+        return {
+          resultado: 'fallo',
+          valor: new GraphQLError('Usuario o contraseña incorrectos.', {
+            extensions: { code: 'UNAUTHENTICATED' },
+          }),
+        };
+      }
+
+      const { id, username, rol, nombre } = usuario;
+      const datosSesion = { id, username, rol, nombre };
+      crearSesion(contexto.req, contexto.res, datosSesion);
+      return { resultado: 'exito', valor: datosSesion };
+    });
+
+    if (identidad instanceof GraphQLError) throw identidad;
+    return aUsuario(identidad);
+  },
+  logout(_raiz, _argumentos, { req, res }) {
+    destruirSesion(req);
+    limpiarCookieSesion(res);
+    return true;
+  },
   async crearPedido(_raiz, { input }) {
     const resultado = esquemaNuevoPedido.safeParse(input);
     if (!resultado.success) {

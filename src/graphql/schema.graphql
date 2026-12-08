@@ -87,5 +87,7 @@ type Pedido {
 }
 
 type Mutation {
+  login(usuario: String!, contrasena: String!): Usuario!
+  logout: Boolean!
   crearPedido(input: NuevoPedidoInput!): Pedido!
 }

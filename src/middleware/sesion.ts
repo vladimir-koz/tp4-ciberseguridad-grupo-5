@@ -13,8 +13,7 @@
  *  - Expiración: por inactividad (30 min, se renueva al usarse) y máxima
  *    absoluta (8 h). Se valida SIEMPRE en el servidor, no sólo en la cookie.
  *
- * El cierre de sesión en el servidor (VUL-18) se completa en auth.routes.ts,
- * usando `destruirSesion` y `limpiarCookieSesion`.
+ * REST y GraphQL cierran la sesión con `destruirSesion` y `limpiarCookieSesion`.
  */
 
 import crypto from 'crypto';
@@ -24,6 +23,7 @@ import config from '../config';
 import type { Sesion, UsuarioSesion } from '../tipos';
 
 export const sesiones = new Map<string, Sesion>();
+const identificadoresPorPeticion = new WeakMap<Request, string | null>();
 
 /** Tiempo máximo sin actividad antes de que la sesión venza. */
 const TTL_INACTIVIDAD_MS = 30 * 60 * 1000;
@@ -76,33 +76,44 @@ function estaVencida(sesion: Sesion, ahora: number): boolean {
   return ahora >= sesion.expiraEn || ahora >= sesion.creadaEn + TTL_MAXIMO_MS;
 }
 
+function identificadorEfectivo(req: Request): string | null {
+  const actualizado = identificadoresPorPeticion.get(req);
+  return actualizado === undefined ? leerCookies(req).sid ?? null : actualizado;
+}
+
+/** Reemplaza únicamente la instrucción previa para sid en esta respuesta. */
+function quitarCookieSesionPendiente(res: Response): void {
+  const cabecera = res.getHeader('Set-Cookie');
+  const cookies = Array.isArray(cabecera) ? cabecera : typeof cabecera === 'string' ? [cabecera] : [];
+  const ajenas = cookies.filter(cookie => !cookie.trimStart().startsWith('sid='));
+  if (ajenas.length !== cookies.length) res.setHeader('Set-Cookie', ajenas);
+}
+
 /** Crea una sesión nueva para el usuario y setea la cookie. */
 export function crearSesion(req: Request, res: Response, usuario: UsuarioSesion): string {
   const ahora = Date.now();
   purgarVencidas(ahora);
 
-  // Regeneración del id: la sesión que traía la petición (si la había) se
-  // descarta, así un identificador previo no queda válido tras autenticarse.
-  const idPrevio = leerCookies(req).sid;
-  if (idPrevio) sesiones.delete(idPrevio);
-
   // 256 bits de aleatoriedad criptográfica: no se puede adivinar ni recorrer.
   const id = crypto.randomBytes(32).toString('hex');
+  quitarCookieSesionPendiente(res);
+  res.cookie('sid', id, { ...COOKIE_BASE, maxAge: TTL_MAXIMO_MS });
 
+  const idPrevio = identificadorEfectivo(req);
+  if (idPrevio) sesiones.delete(idPrevio);
   sesiones.set(id, {
     usuario,
     creadaEn: ahora,
     expiraEn: ahora + TTL_INACTIVIDAD_MS,
   });
 
-  res.cookie('sid', id, { ...COOKIE_BASE, maxAge: TTL_MAXIMO_MS });
-
+  identificadoresPorPeticion.set(req, id);
   return id;
 }
 
 /** Devuelve la sesión de la petición, si existe y no está vencida. */
 export function obtenerSesion(req: Request): Sesion | null {
-  const id = leerCookies(req).sid;
+  const id = identificadorEfectivo(req);
   if (!id) return null;
 
   const sesion = sesiones.get(id);
@@ -121,9 +132,16 @@ export function obtenerSesion(req: Request): Sesion | null {
 
 /** Cierra la sesión en el servidor (debería llamarse en el logout). */
 export function destruirSesion(req: Request): void {
-  const cookies = leerCookies(req);
-  const id = cookies.sid;
+  const id = identificadorEfectivo(req);
   if (id) sesiones.delete(id);
+  identificadoresPorPeticion.set(req, null);
+}
+
+/** Revoca todas las sesiones del usuario. La autorización queda en el llamador. */
+export function revocarSesionesDeUsuario(idUsuario: UsuarioSesion['id']): void {
+  for (const [id, sesion] of sesiones) {
+    if (sesion.usuario.id === idUsuario) sesiones.delete(id);
+  }
 }
 
 /**
@@ -131,5 +149,6 @@ export function destruirSesion(req: Request): void {
  * (No lleva `maxAge`: Express 4 lo convertiría en una fecha futura.)
  */
 export function limpiarCookieSesion(res: Response): void {
+  quitarCookieSesionPendiente(res);
   res.clearCookie('sid', COOKIE_BASE);
 }
