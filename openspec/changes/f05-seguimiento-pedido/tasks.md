@@ -16,10 +16,10 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 
 ## 1. Pruebas en rojo
 
-- [ ] 1.1 Confirmar sobre `dev` actualizado que F04 está integrado y revisar su spec: nombres de tipos, servicio de creación, lectura de mesas, mapa de estados y contrato de dinero. Si algo difiere de este diseño, corregir esta spec en un commit propio antes de escribir tests. Verificar con `openspec validate f05-seguimiento-pedido --strict`.
-- [ ] 1.2 Escribir `tests/unit/f05-seguimiento.test.ts` con F05-CA-02 (bordes del ID con `test.each`) y F05-CA-05 (cinco estados). Ejecutar y registrar el fallo real o, si F04 ya provee el mapa, la regresión.
-- [ ] 1.3 Escribir `tests/resolvers/f05-seguimiento.test.ts` con F05-CA-01, F05-CA-02 y F05-CA-03 usando la fábrica, contexto anónimo y servicios espiados con filas de fixture (precios unitarios 7.360 y 2.500). Afirmar datos, códigos, `data.pedido: null`, mensajes sin el ID y cero lecturas con IDs mal formados. Ejecutar y registrar el fallo real.
-- [ ] 1.4 Escribir `tests/integration/f05-seguimiento.test.ts` con F05-CA-04 y F05-CA-06 sobre PostgreSQL de test: crear el pedido con el servicio de F04, editar un precio, dar de baja un producto y consultar con la operación `SeguirPedido` por `POST /graphql` sin cookie. Ejecutar y registrar el fallo real.
+- [x] 1.1 Confirmar sobre `dev` actualizado que F04 está integrado y revisar su spec: nombres de tipos, servicio de creación, lectura de mesas, mapa de estados y contrato de dinero. Si algo difiere de este diseño, corregir esta spec en un commit propio antes de escribir tests. Verificar con `openspec validate f05-seguimiento-pedido --strict`.
+- [x] 1.2 Escribir `tests/unit/f05-seguimiento.test.ts` con F05-CA-02 (bordes del ID con `test.each`) y F05-CA-05 (cinco estados). Ejecutar y registrar el fallo real o, si F04 ya provee el mapa, la regresión.
+- [x] 1.3 Escribir `tests/resolvers/f05-seguimiento.test.ts` con F05-CA-01, F05-CA-02 y F05-CA-03 usando la fábrica, contexto anónimo y servicios espiados con filas de fixture (precios unitarios 7.360 y 2.500). Afirmar datos, códigos, `data.pedido: null`, mensajes sin el ID y cero lecturas con IDs mal formados. Ejecutar y registrar el fallo real.
+- [x] 1.4 Escribir `tests/integration/f05-seguimiento.test.ts` con F05-CA-04 y F05-CA-06 sobre PostgreSQL de test: crear el pedido con el servicio de F04, editar un precio, dar de baja un producto y consultar con la operación `SeguirPedido` por `POST /graphql` sin cookie. Ejecutar y registrar el fallo real.
 
 ## 2. Implementación en verde
 
