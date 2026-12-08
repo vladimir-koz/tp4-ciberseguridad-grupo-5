@@ -98,7 +98,7 @@ test('F06-CA-01 filtra por mesa y estado, pagina después de filtrar y ordena po
   expect(inyeccion.body.errors?.[0]?.extensions?.code).toBe('BAD_USER_INPUT');
 
   const mesaInvalida = await enviar('Cola', COLA, { mesaId: 0 });
-  expect(mesaInvalida.body.data).toEqual({ pedidos: null });
+  expect(mesaInvalida.body.data).toBeNull();
   expect(mesaInvalida.body.errors?.[0]).toMatchObject({
     message: 'El identificador de mesa no es válido.',
     extensions: { code: 'BAD_USER_INPUT' },

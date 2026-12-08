@@ -69,8 +69,9 @@ ${detalle}`);
   }
 }
 
+// Solo ASCII: en Windows los argumentos -c de psql viajan en la página de códigos ANSI.
 const ventaHistorica = (estados: string[]) => `
-  INSERT INTO productos (id, nombre, tipo, precio_base) VALUES (1, 'Producto histórico', 'pasteleria', 3);
+  INSERT INTO productos (id, nombre, tipo, precio_base) VALUES (1, 'Producto historico', 'pasteleria', 3);
   INSERT INTO pedidos (id, mesa, estado, total, creado_en)
     SELECT n, '4', estado, 3, '2025-01-01T10:00:00Z'
       FROM unnest(ARRAY[${estados.map((e) => `'${e}'`).join(', ')}]) WITH ORDINALITY AS t(estado, n);
