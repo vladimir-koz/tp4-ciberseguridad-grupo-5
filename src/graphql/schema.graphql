@@ -44,6 +44,7 @@ type Query {
   yo: Usuario
   productos(filtro: FiltroProductos, limit: Int, offset: Int): [Producto!]!
   producto(id: ID!): Producto
+  pedido(id: ID!): Pedido
   variedades: [Variedad!]!
 }
 

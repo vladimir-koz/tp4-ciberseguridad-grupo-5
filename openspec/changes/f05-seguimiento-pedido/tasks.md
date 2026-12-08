@@ -23,14 +23,14 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 
 ## 2. Implementación en verde
 
-- [ ] 2.1 Implementar `src/graphql/validaciones/pedidos.ts` (`esquemaIdPedido`) y, si F04 no lo dejó, el mapa de estados compartido. Verificar que `npx vitest run tests/unit/f05-seguimiento.test.ts` pasa.
-- [ ] 2.2 Agregar en `src/services/pedidos.service.ts` las lecturas `obtener(id)` y `listarItems(pedidoId)` con columnas explícitas, parámetros y `ORDER BY id`, sin modificar `obtenerConItems`. Verificar con `npm run check:security` que siguen parametrizadas.
-- [ ] 2.3 Agregar `pedido(id: ID!): Pedido` al SDL, regenerar con `npm run codegen` e implementar `Query.pedido` y los resolvers de campo que falten (`items`, `subtotal`, `producto`, `mesa`, `estado`, `total`, `creadoEn`) sin `any`. Verificar que pasan `tests/resolvers/f05-seguimiento.test.ts` y `tests/integration/f05-seguimiento.test.ts` sin modificar las pruebas de la fase roja.
+- [x] 2.1 Implementar `src/graphql/validaciones/pedidos.ts` (`esquemaIdPedido`) y, si F04 no lo dejó, el mapa de estados compartido. Verificar que `npx vitest run tests/unit/f05-seguimiento.test.ts` pasa.
+- [x] 2.2 Agregar en `src/services/pedidos.service.ts` las lecturas `obtener(id)` y `listarItems(pedidoId)` con columnas explícitas, parámetros y `ORDER BY id`, sin modificar `obtenerConItems`. Verificar con `npm run check:security` que siguen parametrizadas.
+- [x] 2.3 Agregar `pedido(id: ID!): Pedido` al SDL, regenerar con `npm run codegen` e implementar `Query.pedido` y los resolvers de campo que falten (`items`, `subtotal`, `producto`, `mesa`, `estado`, `total`, `creadoEn`) sin `any`. Verificar que pasan `tests/resolvers/f05-seguimiento.test.ts` y `tests/integration/f05-seguimiento.test.ts` sin modificar las pruebas de la fase roja.
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar `npm run codegen` (sin diferencias), `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales, incluidas las regresiones de F01, S27, S28, F04 y TP4.
-- [ ] 3.2 Ejecutar `openspec validate f05-seguimiento-pedido --strict` y `git diff --check`, y comparar los tests con el commit RED para confirmar que no se modificaron expectativas.
+- [x] 3.1 Ejecutar `npm run codegen` (sin diferencias), `npm run typecheck`, `npm test`, `npm run test:seguridad` y `npm run check:security`, y registrar los resultados reales, incluidas las regresiones de F01, S27, S28, F04 y TP4.
+- [x] 3.2 Ejecutar `openspec validate f05-seguimiento-pedido --strict` y `git diff --check`, y comparar los tests con el commit RED para confirmar que no se modificaron expectativas.
 
 ## Workflow follow-up
 
