@@ -1,4 +1,5 @@
 import { consultar } from './graphql.js';
+import { iniciarSesionResenas } from './sesion-resenas.js';
 
 /* =============================================================================
    Cafetería Origen — lógica del sitio público
@@ -6,7 +7,6 @@ import { consultar } from './graphql.js';
 (function () {
   'use strict';
 
-  var API = '/api';
   var CARRITO_KEY = 'origen.carrito';
   const TAMANIO_PAGINA = 50;
   const MAXIMO_OFFSET = 10000;
@@ -128,50 +128,6 @@ import { consultar } from './graphql.js';
   function reemplazar(el, hijos) {
     while (el.firstChild) el.removeChild(el.firstChild);
     agregarHijos(el, hijos);
-  }
-
-  function api(url, opciones) {
-    return fetch(API + url, opciones).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (data) {
-        return { ok: res.ok, status: res.status, data: data };
-      });
-    });
-  }
-
-  /*
-   * Token anti-CSRF: se pide a GET /api/csrf-token y se manda en la cabecera
-   * X-CSRF-Token de cada petición que cambia estado. Si el servidor lo
-   * rechaza (por ejemplo porque cambió la sesión), se pide uno nuevo y se
-   * reintenta una sola vez.
-   */
-  var tokenCsrf = null;
-
-  function obtenerTokenCsrf() {
-    if (tokenCsrf) return Promise.resolve(tokenCsrf);
-    return api('/csrf-token').then(function (resp) {
-      tokenCsrf = (resp.ok && resp.data.token) || null;
-      return tokenCsrf;
-    });
-  }
-
-  function enviar(metodo, url, cuerpo, esReintento) {
-    return obtenerTokenCsrf().then(function (token) {
-      return api(url, {
-        method: metodo,
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token || '' },
-        body: JSON.stringify(cuerpo || {}),
-      });
-    }).then(function (resp) {
-      if (resp.status === 403 && resp.data.codigo === 'csrf_invalido' && !esReintento) {
-        tokenCsrf = null;
-        return enviar(metodo, url, cuerpo, true);
-      }
-      return resp;
-    });
-  }
-
-  function postJSON(url, cuerpo) {
-    return enviar('POST', url, cuerpo);
   }
 
   function guardarCarrito() {
@@ -594,54 +550,6 @@ import { consultar } from './graphql.js';
     }
   }
 
-  /* --------------------------------------------------------------- reseñas */
-  function cargarReseñas() {
-    return api('/comentarios').then(function (resp) {
-      var cont = $('#lista-resenas');
-      if (!resp.ok || !resp.data.comentarios || resp.data.comentarios.length === 0) {
-        reemplazar(cont, h('p', { class: 'empty', text: 'Todavía no hay reseñas. ¡Sé el primero!' }));
-        return;
-      }
-      // Las reseñas vienen de la base (las escribió cualquier visitante):
-      // se muestran como texto inerte.
-      reemplazar(cont, resp.data.comentarios.map(function (c) {
-        var estrellas = '';
-        var cantidad = Math.max(0, Math.min(5, Math.floor(Number(c.calificacion) || 0)));
-        for (var i = 0; i < cantidad; i++) estrellas += '★';
-        return h('article', { class: 'review' }, [
-          h('div', { class: 'review-head' }, [
-            h('span', { class: 'review-author', text: c.autor }),
-            h('span', { class: 'review-stars', text: estrellas }),
-          ]),
-          h('p', { class: 'review-text', text: c.texto }),
-        ]);
-      }));
-    });
-  }
-
-  function enviarReseña(evento) {
-    evento.preventDefault();
-    var feedback = $('#resena-feedback');
-    feedback.className = 'form-feedback';
-    feedback.textContent = 'Publicando…';
-
-    postJSON('/comentarios', {
-      autor: $('#resena-autor').value,
-      texto: $('#resena-texto').value,
-      calificacion: Number($('#resena-calificacion').value),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No se pudo publicar: ' + (resp.data.error || 'error desconocido');
-        return;
-      }
-      feedback.className = 'form-feedback is-ok';
-      feedback.textContent = '¡Gracias por tu reseña!';
-      $('#form-resena').reset();
-      cargarReseñas();
-    });
-  }
-
   /* ------------------------------------------------------------- listeners */
   function init() {
     avisoVariedades = h('p', { class: 'result-summary', role: 'status' });
@@ -691,14 +599,13 @@ import { consultar } from './graphql.js';
     $('#form-pedido').addEventListener('submit', enviarPedido);
     $('#pedido-mesa').addEventListener('change', cambiarSeleccionDeMesa);
     $('#pedido-reintentar-mesas').addEventListener('click', () => { void cargarMesasParaPedido(); });
-    $('#form-resena').addEventListener('submit', enviarReseña);
 
     // Carga inicial
     solicitarCatalogo();
     void cargarVariedades();
     renderMesas('');
     void cargarMesasParaPedido();
-    cargarReseñas();
+    iniciarSesionResenas();
     renderCarrito();
   }
 

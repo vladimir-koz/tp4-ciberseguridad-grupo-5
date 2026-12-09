@@ -44,6 +44,14 @@ async function preparar(opciones: { guardado?: string; mesas?: Responder; crear?
           return json({ data: { variedades: [{ nombre: 'Colombia' }] } });
         case 'MesasParaPedido':
           return opciones.mesas?.(solicitud) ?? inventario(mesa4, mesa7);
+        case 'IdentidadSitio':
+          return json({ data: { yo: { usuario: 'ana', nombre: 'Ana' } } });
+        case 'ResenasSitio':
+          return json({ data: { resenas: [{ id: '3', autor: 'Ana', texto: 'Muy buen café', puntaje: 5, creadaEn: null }] } });
+        case 'PublicarResenaSitio':
+          return json({ data: { crearResena: {
+            id: '10', autor: 'ana', texto: 'Muy buen café', puntaje: 5, creadaEn: '2026-12-09T15:00:00.000Z',
+          } } });
         case 'CrearPedido':
           return opciones.crear?.(solicitud) ?? confirmado();
       }
@@ -67,6 +75,7 @@ async function preparar(opciones: { guardado?: string; mesas?: Responder; crear?
     ...dom, fetch, storage, guardado: () => guardado,
     altas: () => solicitudes.filter(solicitud => solicitud.operationName === 'CrearPedido'),
     consultas: () => solicitudes.filter(solicitud => solicitud.operationName === 'MesasParaPedido'),
+    publicaciones: () => solicitudes.filter(solicitud => solicitud.operationName === 'PublicarResenaSitio'),
   };
 }
 
@@ -289,7 +298,7 @@ test.each([
   else expect(menu.feedback.textContent).toMatch(/mesa no está habilitada|solicitud rechazada/i);
 });
 
-test('C03-CA-06 presenta el error como texto y conserva el flujo REST de reseñas', async () => {
+test('C03-CA-06 presenta el error de pedido como texto y preserva el flujo GraphQL de reseñas', async () => {
   const mensaje = '<em>Un producto no está disponible.</em>';
   const menu = await preparar({ crear: () => rechazo(mensaje) });
   await seleccionar(menu, mesa4.id);
@@ -299,12 +308,12 @@ test('C03-CA-06 presenta el error como texto y conserva el flujo REST de reseña
   expect.soft(menu.documento.creados.some(nodo => nodo.tagName === 'EM')).toBe(false);
 
   expect(menu.resenas.textContent).toContain('Muy buen café');
-  menu.documento.getElementById('resena-autor')!.value = 'Ana';
   menu.documento.getElementById('resena-texto')!.value = 'Muy buen café';
   menu.documento.getElementById('resena-calificacion')!.value = '5';
   await menu.resena.disparar('submit');
   await esperar();
-  expect(menu.fetch).toHaveBeenCalledWith('/api/comentarios', expect.objectContaining({
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': 'token-de-prueba' },
-  }));
+  expect(menu.publicaciones().map(({ variables }) => variables)).toEqual([{ texto: 'Muy buen café', puntaje: 5 }]);
+  expect(menu.fetch.mock.calls.some(([ruta]) => ruta === '/api/comentarios' || ruta === '/api/csrf-token')).toBe(false);
+  expect(menu.feedback.textContent).toContain(mensaje);
+  expect(menu.guardado()).toBe(carritoReferencia);
 });

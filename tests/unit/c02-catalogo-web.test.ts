@@ -99,6 +99,13 @@ async function prepararMenu(opciones: Opciones = {}) {
       if (gql.operationName === 'CrearPedido') {
         return json({ data: { crearPedido: { id: '7', estado: 'PENDIENTE', total: 7360, mesa: { id: '104', numero: 4 } } } });
       }
+      if (gql.operationName === 'IdentidadSitio') return json({ data: { yo: { usuario: 'ana', nombre: 'Ana' } } });
+      if (gql.operationName === 'ResenasSitio') return json({ data: { resenas: [{
+        id: '2', autor: 'Una persona', texto: 'Excelente café', puntaje: 5, creadaEn: null,
+      }] } });
+      if (gql.operationName === 'PublicarResenaSitio') return json({ data: { crearResena: {
+        id: '3', autor: 'ana', texto: 'Muy bueno', puntaje: 4, creadaEn: '2026-12-09T15:00:00.000Z',
+      } } });
       if (gql.operationName === 'Catalogo') {
         return leer({ gql, texto: gql.variables.filtro?.texto ?? '', offset: gql.variables.offset ?? 0 });
       }
@@ -467,18 +474,17 @@ test('C02-CA-06 envía IDs canónicos y cantidades enteras de las líneas persis
   expect(menu.lineas()).toEqual([]);
 });
 
-test('C02-CA-07 regresión REST de reseñas conserva lectura, envío de calificación y cabecera CSRF', async () => {
+test('C02-CA-07 conserva lectura y publicación de reseñas al usar C01', async () => {
   const menu = await prepararMenu();
   expect(menu.resenas.textContent).toContain('Excelente café');
-  menu.documento.getElementById('resena-autor')!.value = 'Ana';
-  menu.documento.getElementById('resena-texto')!.value = 'Muy bueno';
-  menu.documento.getElementById('resena-calificacion')!.value = '4';
+  menu.textoResena.value = 'Muy bueno';
+  menu.puntajeResena.value = '4';
 
   expect((await menu.resena.disparar('submit')).defaultPrevented).toBe(true);
   await esperar();
 
-  const init = menu.red.mock.calls.find(([ruta, opciones]) => ruta === '/api/comentarios' && opciones?.method === 'POST')?.[1];
-  expect(init).toMatchObject({ method: 'POST', headers: { 'X-CSRF-Token': 'csrf-de-prueba' } });
-  expect(JSON.parse(String(init?.body))).toEqual({ autor: 'Ana', texto: 'Muy bueno', calificacion: 4 });
-  expect(menu.red.mock.calls.filter(([ruta, opciones]) => ruta === '/api/comentarios' && !opciones?.method)).toHaveLength(2);
+  const operacion = menu.solicitudes.find(({ operationName }) => operationName === 'PublicarResenaSitio');
+  expect(operacion?.variables).toEqual({ texto: 'Muy bueno', puntaje: 4 });
+  expect(menu.red.mock.calls.some(([ruta]) => ruta === '/api/comentarios' || ruta === '/api/csrf-token')).toBe(false);
+  expect(menu.solicitudes.filter(({ operationName }) => operationName === 'ResenasSitio')).toHaveLength(2);
 });

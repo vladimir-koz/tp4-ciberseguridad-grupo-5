@@ -136,12 +136,32 @@ export function prepararDOM() {
   const confirmadoId = montar(comprobante, 'output', 'pedido-confirmado-id');
   montar(comprobante, 'p', 'pedido-confirmado-detalle');
 
-  const resena = montar(documento.body, 'form', 'form-resena');
+  const seccionResenas = montar(documento.body, 'section', 'resenas');
+  const acceso = montar(seccionResenas, 'form', 'form-acceso-sitio');
+  const usuario = montar(acceso, 'input', 'acceso-usuario');
+  const contrasena = montar(acceso, 'input', 'acceso-contrasena');
+  const entrar = montar(acceso, 'button', 'acceso-enviar');
+  const sesion = montar(seccionResenas, 'div', 'sesion-sitio');
+  const identidad = montar(sesion, 'span', 'sesion-identidad');
+  const salir = montar(sesion, 'button', 'sesion-salir');
+  const reintentarSesion = montar(seccionResenas, 'button', 'sesion-reintentar');
+  const estadoSesion = montar(seccionResenas, 'p', 'sesion-feedback');
+  const resena = montar(seccionResenas, 'form', 'form-resena');
+  // El campo anterior permite ejecutar el formulario REST sobre la base RED.
   montar(resena, 'input', 'resena-autor');
-  montar(resena, 'textarea', 'resena-texto');
-  montar(resena, 'select', 'resena-calificacion');
-  montar(resena, 'p', 'resena-feedback');
-  const resenas = montar(documento.body, 'div', 'lista-resenas');
+  const textoResena = montar(resena, 'textarea', 'resena-texto');
+  const puntajeResena = montar(resena, 'select', 'resena-calificacion');
+  puntajeResena.value = '5';
+  const publicar = montar(resena, 'button', 'resena-publicar');
+  const estadoResena = montar(seccionResenas, 'p', 'resena-feedback');
+  const resenas = montar(seccionResenas, 'div', 'lista-resenas');
+  const siguienteResena = montar(seccionResenas, 'button', 'resenas-continuar');
+  const estadoResenas = montar(seccionResenas, 'p', 'resenas-feedback');
 
-  return { documento, cafe, chips, origen, busqueda, resumen, grilla, carrito, total, pedido, mesa, cliente, enviar, reintentarMesas, estadoMesas, feedback, comprobante, confirmadoId, resena, resenas };
+  return {
+    documento, cafe, chips, origen, busqueda, resumen, grilla, carrito, total,
+    pedido, mesa, cliente, enviar, reintentarMesas, estadoMesas, feedback, comprobante, confirmadoId,
+    acceso, usuario, contrasena, entrar, sesion, identidad, salir, reintentarSesion, estadoSesion,
+    resena, textoResena, puntajeResena, publicar, estadoResena, resenas, siguienteResena, estadoResenas,
+  };
 }
