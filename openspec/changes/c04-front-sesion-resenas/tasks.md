@@ -37,14 +37,44 @@ La corrida final dio **119 aprobadas y 35 fallidas en 154 casos**. C04 aportó 3
 
 ## 2. GREEN
 
-- [ ] 2.1 Integrar los controles de acceso y publicar la identidad confirmada por F08 con C01. Implementar cierre, bloqueo de mutaciones concurrentes, estado de identidad incierta y relectura controlada. Verificar C04-CA-01 a CA-03.
-- [ ] 2.2 Migrar lista y alta a F07. Implementar lectura paginada, nulos históricos, renderizado literal y recuperación sin perder el borrador. Preservar contenido y resultado de catálogo, carrito y pedido. Verificar C04-CA-04 a CA-07.
-- [ ] 2.3 Revisar el diff contra la SPEC y los contratos F07/F08. Confirmar que todos los archivos de pruebas y fixtures fijados en el commit RED permanezcan idénticos.
+- [x] 2.1 Integrar los controles de acceso y publicar la identidad confirmada por F08 con C01. Implementar cierre, bloqueo de mutaciones concurrentes, estado de identidad incierta y relectura controlada. Verificar C04-CA-01 a CA-03.
+- [x] 2.2 Migrar lista y alta a F07. Implementar lectura paginada, nulos históricos, renderizado literal y recuperación sin perder el borrador. Preservar contenido y resultado de catálogo, carrito y pedido. Verificar C04-CA-04 a CA-07.
+- [x] 2.3 Revisar el diff contra la SPEC y los contratos F07/F08. Confirmar que todos los archivos de pruebas y fixtures fijados en el commit RED permanezcan idénticos.
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar las pruebas específicas, regresiones de C02/C03/F07/F08 y `npm run typecheck` y `npm test`. Registrar descubrimiento de las suites, resultados y destinos.
-- [ ] 3.2 Ejecutar `npm run test:seguridad`, `npm run check:security`, `npm run test:e2e`, `openspec validate --all --strict` y `git diff --check`. Reutilizar P04 y el entorno descartable E03 con Playwright compartido. Registrar resultados y limitaciones reales.
+- [x] 3.1 Ejecutar las pruebas específicas, regresiones de C02/C03/F07/F08 y `npm run typecheck` y `npm test`. Registrar descubrimiento de las suites, resultados y destinos.
+- [x] 3.2 Ejecutar `npm run test:seguridad`, `npm run check:security`, `npm run test:e2e`, `openspec validate --all --strict` y `git diff --check`. Reutilizar P04 y el entorno descartable E03 con Playwright compartido. Registrar resultados y limitaciones reales.
+
+### Evidencia GREEN e integrada
+
+- RED publicado en `0802cc40275d254c63955aca0700accbc99e43b5`. Se compararon byte a byte los cuatro archivos de pruebas y el fixture de ese commit. El diff de GREEN en `tests/` quedó vacío. Las cinco operaciones nombradas del módulo nuevo validaron contra el SDL real. El backend, SDL, Codegen, dependencias y Playwright conservaron su contenido.
+- El módulo público usa la sesión real con F08 y la cookie administrada por el servidor. Reconcilia resultados inciertos con `yo`, bloquea mutaciones simultáneas y conserva el borrador ante errores o vencimiento de sesión. F07 registra el autor efectivo. El texto se envía íntegro y el navegador lo representa como texto. Los nulos históricos se omiten en la representación y, si aparece un puntaje histórico fuera del rango de altas, se muestra su valor registrado.
+- La lista pública aplica S28, conserva las últimas filas válidas y descarta páginas obsoletas al refrescar. Catálogo, carrito, comprobante de C03 y rutas REST de servidor conservaron su flujo. Para HTTP se reutilizó P04 verificado. E03 y E05 usaron instancias PostgreSQL 16 descartables con puertos propios.
+
+```bash
+npx --no-install vitest run --project unitarios --project resolvers --project http c04- c02- c03- f07- f08-
+npm run typecheck
+npm test
+npm run test:seguridad
+npm run check:security
+npm run test:e2e
+openspec validate --all --strict
+git diff --check
+git diff --exit-code 0802cc4 -- tests
+```
+
+| Verificación | Resultado observado |
+| --- | --- |
+| C04 | 34 de 34 casos en 2 archivos. Se cubrieron los siete criterios. |
+| C04, C02, C03, F07 y F08 | 205 de 205 en 15 archivos. |
+| TypeScript | Aprobado. |
+| Suite general | 550 de 550 en 71 archivos. |
+| Seguridad | 258 de 258 en 32 archivos. |
+| Checklist estático | 37 de 37 controles críticos. Permanecen los avisos preexistentes `AUTH-13` y `CFG-05`. |
+| E05 | 2 de 2 recorridos Chromium con Playwright compartido. |
+| Navegador C04 | Comprobación puntual con Chromium en clúster descartable E03. Acceso de fixture, reseña de autor de sesión con texto literal y cierre correctos, sin errores de página, CSP ni solicitudes REST de reseñas o sesión. E04 conserva la aceptación integral. |
+| OpenSpec y diff | 19 de 19 antes del archivo y `git diff --check` aprobado. |
 
 ## Workflow follow-up
 
