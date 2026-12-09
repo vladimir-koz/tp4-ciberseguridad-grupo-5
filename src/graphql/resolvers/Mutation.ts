@@ -3,7 +3,7 @@ import { crearSesion, destruirSesion, limpiarCookieSesion } from '../../middlewa
 import * as comentarios from '../../services/comentarios.service';
 import { ErrorTransicionPedido } from '../../services/estados-pedido';
 import { cambiarEstadoAtomico, crearPedido, ErrorValidacionPedido } from '../../services/pedidos.service';
-import { autenticar } from '../../services/usuarios.service';
+import { autenticar, emitirSesionAutenticada } from '../../services/usuarios.service';
 import type { UsuarioSesion } from '../../tipos';
 import { exigirRol } from '../autorizacion';
 import { estadoAPersistido } from '../estado-pedido';
@@ -14,8 +14,10 @@ import { leerIdPositivo } from '../validaciones/id';
 import { esquemaLogin } from '../validaciones/login';
 import { esquemaNuevoPedido, leerIdPedido } from '../validaciones/pedidos';
 import { esquemaResena } from '../validaciones/resenas';
+import { mutacionesAdmin } from './AdministracionMutaciones';
 
 export const Mutation: MutationResolvers = {
+  ...mutacionesAdmin,
   async cambiarEstadoPedido(_raiz, { id, estado }, contexto) {
     exigirRol(contexto, 'admin', 'barista');
     const idPedido = leerIdPedido(id);
@@ -43,8 +45,11 @@ export const Mutation: MutationResolvers = {
         };
       }
 
-      const usuario = await autenticar(credenciales.data.usuario, credenciales.data.contrasena);
-      if (!usuario) {
+      const autenticado = await autenticar(credenciales.data.usuario, credenciales.data.contrasena);
+      const datosSesion = autenticado && await emitirSesionAutenticada(autenticado, identidad => {
+        crearSesion(contexto.req, contexto.res, identidad);
+      });
+      if (!datosSesion) {
         return {
           resultado: 'fallo',
           valor: new GraphQLError('Usuario o contraseña incorrectos.', {
@@ -53,9 +58,6 @@ export const Mutation: MutationResolvers = {
         };
       }
 
-      const { id, username, rol, nombre } = usuario;
-      const datosSesion = { id, username, rol, nombre };
-      crearSesion(contexto.req, contexto.res, datosSesion);
       return { resultado: 'exito', valor: datosSesion };
     });
 

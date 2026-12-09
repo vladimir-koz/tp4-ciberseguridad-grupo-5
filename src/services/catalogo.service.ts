@@ -1,6 +1,8 @@
 import * as db from '../db';
 import { calcularPrecio, precioEnCentavos } from '../catalogo';
+import { enTransaccion } from '../db/transaccion';
 import type { DatosProducto, Producto, ProductoConPrecio } from '../tipos';
+import { pesosComoInt } from './importes-pedido';
 
 /** Filtros del menú, tal como llegan en la query string. */
 export interface FiltrosCatalogo {
@@ -99,48 +101,98 @@ export async function obtenerPorIds(ids: readonly number[]): Promise<ProductoCon
   return rows.map(conPrecio);
 }
 
-/** Crea un producto nuevo. */
-export async function crear(datos: DatosProductoEntrada): Promise<Producto> {
-  const { rows } = await db.query<Producto>(
+function datosDeProducto(datos: DatosProductoEntrada) {
+  return [
+    datos.nombre,
+    datos.tipo,
+    datos.variedad ?? null,
+    datos.tamano ?? null,
+    datos.gramos ?? null,
+    datos.precio_base ?? 0,
+    datos.precio_por_gramo ?? 0,
+    datos.descripcion ?? null,
+  ];
+}
+
+async function insertar(datos: DatosProductoEntrada): Promise<Producto> {
+  const { rows: [producto] } = await db.query<Producto>(
     `INSERT INTO productos (nombre, tipo, variedad, tamano, gramos, precio_base, precio_por_gramo, descripcion)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING *`,
-    [
-      datos.nombre,
-      datos.tipo,
-      datos.variedad || null,
-      datos.tamano || null,
-      datos.gramos ?? null,
-      datos.precio_base ?? 0,
-      datos.precio_por_gramo ?? 0,
-      datos.descripcion || '',
-    ]
+    datosDeProducto(datos),
   );
-  return rows[0];
+  return producto;
 }
 
-/** Actualiza un producto. */
+const ACTUALIZAR_PRODUCTO = `UPDATE productos
+   SET nombre = $1, tipo = $2, variedad = $3, tamano = $4, gramos = $5,
+       precio_base = $6, precio_por_gramo = $7, descripcion = $8, activo = $9
+ WHERE id = $10
+ RETURNING *`;
+
+function normalizarRest(datos: DatosProductoEntrada): DatosProductoEntrada {
+  return { ...datos, variedad: datos.variedad || null, tamano: datos.tamano || null, descripcion: datos.descripcion || '' };
+}
+
+/** Mantiene la normalización del formulario REST de TP4. */
+export function crear(datos: DatosProductoEntrada): Promise<Producto> {
+  return insertar(normalizarRest(datos));
+}
+
 export async function actualizar(id: Id, datos: DatosProductoEntrada): Promise<Producto | null> {
-  const { rows } = await db.query<Producto>(
-    `UPDATE productos
-        SET nombre = $1, tipo = $2, variedad = $3, tamano = $4, gramos = $5,
-            precio_base = $6, precio_por_gramo = $7, descripcion = $8, activo = $9
-      WHERE id = $10
-      RETURNING *`,
-    [
-      datos.nombre,
-      datos.tipo,
-      datos.variedad || null,
-      datos.tamano || null,
-      datos.gramos ?? null,
-      datos.precio_base ?? 0,
-      datos.precio_por_gramo ?? 0,
-      datos.descripcion || '',
-      datos.activo !== false,
-      id,
-    ]
+  const { rows: [producto] } = await db.query<Producto>(
+    ACTUALIZAR_PRODUCTO,
+    [...datosDeProducto(normalizarRest(datos)), datos.activo !== false, id],
   );
-  return rows[0] || null;
+  return producto ?? null;
+}
+
+export async function listarAdministrados(activo: boolean | null, pagina: db.PaginaConsulta): Promise<Producto[]> {
+  const { rows } = await db.query<Producto>(
+    'SELECT * FROM productos WHERE ($1::boolean IS NULL OR activo = $1) ORDER BY id',
+    [activo],
+    pagina,
+  );
+  return rows;
+}
+
+type FactoresPrecio = Pick<DatosProducto, 'gramos' | 'precio_base' | 'precio_por_gramo'>;
+
+export function precioAdministrado(datos: FactoresPrecio): number | null {
+  try {
+    return pesosComoInt(BigInt(precioEnCentavos(datos)));
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+export class PrecioProductoNoRepresentable extends Error {}
+
+function comprobarPrecio(datos: FactoresPrecio): void {
+  if (precioAdministrado(datos) === null) throw new PrecioProductoNoRepresentable();
+}
+
+export function crearAdministrado(datos: DatosProducto): Promise<Producto> {
+  comprobarPrecio(datos);
+  return insertar(datos);
+}
+
+export function actualizarAdministrado(id: number, cambios: DatosProductoEntrada): Promise<Producto | null> {
+  return enTransaccion(async (cliente) => {
+    const { rows: [previo] } = await cliente.query<Producto>('SELECT * FROM productos WHERE id = $1 FOR UPDATE', [id]);
+    if (!previo) return null;
+
+    const nuevo = { ...previo, ...cambios };
+    if (nuevo.gramos !== previo.gramos || nuevo.precio_base !== previo.precio_base
+      || nuevo.precio_por_gramo !== previo.precio_por_gramo) comprobarPrecio(nuevo);
+
+    const { rows: [actualizado] } = await cliente.query<Producto>(
+      ACTUALIZAR_PRODUCTO,
+      [...datosDeProducto(nuevo), nuevo.activo, id],
+    );
+    return actualizado;
+  });
 }
 
 /** Elimina (desactiva) un producto. */

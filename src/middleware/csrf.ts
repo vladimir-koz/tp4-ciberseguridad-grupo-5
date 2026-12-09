@@ -30,10 +30,11 @@ import crypto from 'crypto';
 import type { CookieOptions, NextFunction, Request, Response } from 'express';
 
 import config from '../config';
-import { leerCookies } from './sesion';
+import { identificadorEfectivo, leerCookies } from './sesion';
 
 const COOKIE_CSRF = 'csrf';
 const FORMATO_SEMILLA = /^[a-f0-9]{64}$/;
+const semillasPorPeticion = new WeakMap<Request, string>();
 const METODOS_SEGUROS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** Rutas que cambian estado pero no exigen token (ver comentario de arriba). */
@@ -88,18 +89,22 @@ function origenPermitido(req: Request): boolean {
   }
 }
 
-/** GET /api/csrf-token — entrega el token para la sesión actual. */
-export function emitirTokenCsrf(req: Request, res: Response): void {
-  const cookies = leerCookies(req);
-  let semilla = cookies[COOKIE_CSRF];
+export function tokenCsrfParaSesion(req: Request, res: Response): string {
+  let semilla = semillasPorPeticion.get(req) ?? leerCookies(req)[COOKIE_CSRF];
 
   if (!semilla || !FORMATO_SEMILLA.test(semilla)) {
     semilla = crypto.randomBytes(32).toString('hex');
     res.cookie(COOKIE_CSRF, semilla, COOKIE_CSRF_OPCIONES);
   }
+  semillasPorPeticion.set(req, semilla);
 
   res.set('Cache-Control', 'no-store');
-  res.json({ token: firmar(semilla, cookies.sid || '') });
+  return firmar(semilla, identificadorEfectivo(req) ?? '');
+}
+
+/** GET /api/csrf-token — entrega el token para la sesión actual. */
+export function emitirTokenCsrf(req: Request, res: Response): void {
+  res.json({ token: tokenCsrfParaSesion(req, res) });
 }
 
 /** Middleware: exige un token válido en las peticiones que cambian estado. */

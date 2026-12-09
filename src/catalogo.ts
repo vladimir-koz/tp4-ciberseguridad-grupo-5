@@ -29,6 +29,8 @@ export const NOTAS_ORIGEN: Record<Variedad, string> = {
   'Etiopía': 'Acidez muy viva, cuerpo ligero, notas frutales.',
 };
 
+export const VARIEDADES_ADMIN = Object.keys(NOTAS_ORIGEN) as Variedad[];
+
 const TAMANOS_EXPRESO: Tamano[] = [
   { tamano: 'Pocillo', gramos: 18 },
   { tamano: 'Mediano', gramos: 27 },

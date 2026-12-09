@@ -10,9 +10,11 @@ import { aUsuario } from '../usuario';
 import { leerFiltro, leerId } from '../validaciones/catalogo';
 import { leerPaginacion } from '../validaciones/paginacion';
 import { leerIdPedido, leerMesaId } from '../validaciones/pedidos';
+import { consultasAdmin } from './AdministracionConsultas';
 import { aVariedad, tiposDeBase } from './Producto';
 
 export const Query: QueryResolvers = {
+  ...consultasAdmin,
   async productos(_raiz, argumentos) {
     const pagina = leerPaginacion(argumentos);
     const { tipo, origen, texto, precioMax } = leerFiltro(argumentos.filtro);

@@ -50,15 +50,58 @@ La SPEC parte de `dev` en `3b9daf9` y reutiliza los contratos integrados. Defini
 
 ## 3. GREEN
 
-- [ ] 3.1 Incorporar SDL y tipos Codegen aprobados. Reutilizar la autorización por rol y campo y las proyecciones de usuario. Implementar `usuarios`, `usuariosPaginados`, `actualizarUsuario` y `cambiarRol` con el mecanismo de sesión de F08 y la coordinación compartida entre las escrituras y la emisión de sesión de ambos transportes. Ejecutar F09-CA-01 a F09-CA-05, incluida la prueba de revocación REST y GraphQL.
-- [ ] 3.2 Incorporar la lista de administración y las mutaciones de producto sobre `catalogo.service.ts`, las variedades de F02 y el dominio de precios de F03. Verificar todos los casos de F09-CA-06 con sus expectativas de RED.
-- [ ] 3.3 Exponer los cinco reportes equivalentes y el nuevo por origen, con validación Zod, SQL parametrizado, agrupaciones y proyección exacta dentro de `Int` para el reporte de origen. Preservar precisión decimal en los cinco reportes complementarios. Proteger los cinco equivalentes REST. Ejecutar F09-CA-07 a F09-CA-09 sobre P04 y guardar evidencia de los planes de consulta con fixtures representativos.
-- [ ] 3.4 Incorporar el cambio de contraseña propia y reutilizar el contrato de moderación de F07. Ejecutar F09-CA-10/11 y comprobar que hay un solo resolver propietario del borrado. Aplicar ADMIN al borrado REST con CSRF intacto.
-- [ ] 3.5 Incorporar el servicio de conexión y la emisión de `csrfTokenImagenes` con el helper compartido de CSRF. Ejecutar F09-CA-12/13 con el ejecutor simulado y la carga de prueba en la ruta vigente.
-- [ ] 3.6 Verificar la integración de paginación, costo y errores con F01 y S28 en el SDL completo usando F09-CA-14. Mantener registradas las expectativas RED de los 14 criterios.
+- [x] 3.1 Incorporar SDL y tipos Codegen aprobados. Reutilizar la autorización por rol y campo y las proyecciones de usuario. Implementar `usuarios`, `usuariosPaginados`, `actualizarUsuario` y `cambiarRol` con el mecanismo de sesión de F08 y la coordinación compartida entre las escrituras y la emisión de sesión de ambos transportes. Ejecutar F09-CA-01 a F09-CA-05, incluida la prueba de revocación REST y GraphQL.
+- [x] 3.2 Incorporar la lista de administración y las mutaciones de producto sobre `catalogo.service.ts`, las variedades de F02 y el dominio de precios de F03. Verificar todos los casos de F09-CA-06 con sus expectativas de RED.
+- [x] 3.3 Exponer los cinco reportes equivalentes y el nuevo por origen, con validación Zod, SQL parametrizado, agrupaciones y proyección exacta dentro de `Int` para el reporte de origen. Preservar precisión decimal en los cinco reportes complementarios. Proteger los cinco equivalentes REST. Ejecutar F09-CA-07 a F09-CA-09 sobre P04 y guardar evidencia de los planes de consulta con fixtures representativos.
+- [x] 3.4 Incorporar el cambio de contraseña propia y reutilizar el contrato de moderación de F07. Ejecutar F09-CA-10/11 y comprobar que hay un solo resolver propietario del borrado. Aplicar ADMIN al borrado REST con CSRF intacto.
+- [x] 3.5 Incorporar el servicio de conexión y la emisión de `csrfTokenImagenes` con el helper compartido de CSRF. Ejecutar F09-CA-12/13 con el ejecutor simulado y la carga de prueba en la ruta vigente.
+- [x] 3.6 Verificar la integración de paginación, costo y errores con F01 y S28 en el SDL completo usando F09-CA-14. Mantener registradas las expectativas RED de los 14 criterios.
+
+### Evidencia GREEN
+
+- Base `c1fcc28df57fca0904f918f79ad7ad2e29707634` en `feat/admin-graphql`. P04 verificado en `127.0.0.1:5434`, PostgreSQL 16.15, con el rol operativo, la mesa deshabilitada y la restricción de estados F06. El esquema PostgreSQL conservó sus tablas, permisos e índices.
+- Las escrituras de perfil y rol comparten transacción con bloqueo de fila. La coordinación por cuenta se mantiene desde la escritura hasta refrescar o revocar las sesiones, después del commit. Para emitir por REST o GraphQL, el autenticador PostgreSQL hace bcrypt fuera del turno y aporta una comprobación dentro del turno que vuelve a leer identidad, rol y credencial. Un fallo previo al commit, un cambio de rol sin efecto y los inicios intercalados están cubiertos por el RED.
+- Se mantiene el guarda ADMIN antes del acceso al servicio, la autorización de campo S30 y la eliminación GraphQL de F07. Las consultas administrativas cargan sus servicios tras autorizar para preservar el aislamiento de los resolvers preexistentes. En la primera suite completa, cuatro archivos de resolvers requerían configuración PostgreSQL durante la importación. Al separar la carga, los cuatro archivos y el de resolvers F09 pasaron juntos (60 casos), sin cambios en los tests.
+- Los reportes REST y el borrado de reseñas requieren ADMIN. La subida conserva su ruta transitoria y los límites del TP4. La emisión CSRF comparte firma, semilla y atributos con REST y usa el SID efectivo, incluido el que se crea dentro de la misma mutación serial.
+- Los cinco reportes complementarios conservan sus fuentes y decimales. `ReporteOrigen` usa los importes unitarios de venta y convierte a `Int!` solo cuando el agregado en pesos o unidades es exacto y cabe. Un grupo incompatible genera el error interno público y no altera filas. Zod compara los instantes a microsegundos; PostgreSQL recibe los extremos parametrizados.
+- Los dos controles de conexión del chequeo estático siguen verificando el ejecutor sin shell, sus límites y la lista permitida en el archivo al que se trasladó su implementación.
+
+Casos de F09 aprobados por criterio en la corrida final de la suite general. `F09-CA-01` 3/3, `F09-CA-02` 24/24, `F09-CA-03` 9/9, `F09-CA-04` 4/4, `F09-CA-05` 7/7, `F09-CA-06` 10/10, `F09-CA-07` 2/2, `F09-CA-08` 9/9, `F09-CA-09` 9/9, `F09-CA-10` 7/7, `F09-CA-11` 4/4, `F09-CA-12` 7/7, `F09-CA-13` 5/5, `F09-CA-14` 6/6.
+
+#### Planes de consulta en P04
+
+Se ejecutó `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)` sobre el SQL real de los servicios, con 360 pedidos, 1.080 ítems, tres productos, estados variados y pedidos de retiro y mesa. La carga de fixtures se hizo bajo la reserva P04 en una transacción revertida al finalizar. La consulta nombrada `PanelF09`, con páginas de 50, pasó como ADMIN con costo estimado 1.166 sobre 5.000. CLIENTE obtuvo `FORBIDDEN`.
+
+| Informe | Filas de salida | Plan observado | Tiempo de ejecución observado |
+| --- | ---: | --- | ---: |
+| Facturación | 1 | Agregado de 360 cabeceras | 0,935 ms |
+| Cantidad por tipo | 3 | Hash join de 1.080 ítems, agrupación y página | 8,358 ms |
+| Más vendido | 1 | Hash join de 1.080 ítems, agrupación y límite | 8,275 ms |
+| Ticket promedio | 1 | Agregado de 360 cabeceras | 0,968 ms |
+| Ventas por variedad | 1 | Filtro por variedad, join de 360 ítems y página | 4,779 ms |
+| Reporte de origen acotado | 3 | Join y agregado de 72 ítems | 96,452 ms |
+| Reporte de origen sin fechas | 3 | Join y agregado de 864 ítems | 494,868 ms |
+
+En esa fixture PostgreSQL eligió escaneos secuenciales. El índice existente de ítems por pedido no se usó en estos planes. El informe abierto agrega más filas aunque devuelva tres grupos. Los tiempos corresponden a una ejecución de prueba y no caracterizan el rendimiento sobre volúmenes históricos reales.
 
 ## 4. Verificación integrada
 
-- [ ] 4.1 Ejecutar `npm run codegen` dos veces y comparar byte por byte `resolvers-types.ts` y `resolvers-test-types.ts`. Ejecutar las suites específicas, `npm run typecheck`, `npm test`, `npm run test:seguridad`, `npm run check:security` y `npm run test:e2e`. Registrar resultados reales, verificar la inclusión de los casos F09 y revisar las regresiones de TP4, F01, S28 y los campos S30 ya integrados. Comprobar las operaciones nombradas que necesitará C05 y que GraphQL entrega solo las proyecciones autorizadas.
-- [ ] 4.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Verificar que el resultado preserva los datos históricos, el SDL propietario de las otras funcionalidades y los controles de las rutas REST de la fase de convivencia.
-- [ ] 4.3 Comparar con el commit RED todos los archivos de prueba fijados en esa etapa, incluidas las adaptaciones REST aprobadas. Registrar SHA, comandos y resultados por criterio. Archivar solo después de la verificación integrada.
+- [x] 4.1 Ejecutar `npm run codegen` dos veces y comparar byte por byte `resolvers-types.ts` y `resolvers-test-types.ts`. Ejecutar las suites específicas, `npm run typecheck`, `npm test`, `npm run test:seguridad`, `npm run check:security` y `npm run test:e2e`. Registrar resultados reales, verificar la inclusión de los casos F09 y revisar las regresiones de TP4, F01, S28 y los campos S30 ya integrados. Comprobar las operaciones nombradas que necesitará C05 y que GraphQL entrega solo las proyecciones autorizadas.
+- [x] 4.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Verificar que el resultado preserva los datos históricos, el SDL propietario de las otras funcionalidades y los controles de las rutas REST de la fase de convivencia.
+- [x] 4.3 Comparar con el commit RED todos los archivos de prueba fijados en esa etapa, incluidas las adaptaciones REST aprobadas. Registrar SHA, comandos y resultados por criterio. Archivar solo después de la verificación integrada.
+
+
+### Resultados integrados de GREEN
+
+| Verificación | Resultado |
+| --- | --- |
+| `npm test -- f09 tests/reportes.test.ts tests/resolvers/f08-identidad.test.ts tests/integration/f08-autenticacion.test.ts tests/integration/s26-intentos-login.test.ts tests/integration/f07-resenas.test.ts tests/integration/s30-autorizacion-campo.test.ts tests/resolvers/s30-autorizacion-campo.test.ts` | 180/180 en 11 archivos en la corrida focal inicial. El conjunto final F09 verificó 106/106 dentro de la suite general. |
+| `npm run codegen` dos veces y `cmp` de las dos salidas | Coincidencia byte a byte. SHA-256 común `ca20477343e01c0e70a3e4c557e3534b4e4158fe90fa8b223a4ea507506f1d9e`; salida test `a594ac700180a2f423ed1429afa5407fb5b0d12e36a20f12f544213b0dc140fe`. |
+| `npm run typecheck` | Aprobado. |
+| `npm test` | 656/656 en 75 archivos sobre P04 y el proyecto E03. |
+| `npm run test:seguridad` | 364/364 en 36 archivos. Los 106 casos F09 se descubren en los proyectos de seguridad. |
+| `npm run check:security` | 37/37 críticos. Dos controles recomendados preexistentes siguen pendientes. |
+| `npm run test:e2e` | 2/2 en Chromium sobre el entorno descartable E03. Casos E05-CA-01 y E05-CA-02. |
+| `openspec validate --all --strict` | 21/21 sin fallos. |
+| Comparación de SDL ejecutable | El esquema es igual al del commit RED más el delta aprobado, incluidos argumentos, nulabilidad y `ReporteOrigen`. |
+| `git diff --check` y comparación con RED | Sin errores de formato. `tests/`, los fixtures y la configuración Vitest son idénticos al RED. |
