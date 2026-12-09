@@ -54,3 +54,8 @@ Regresiones previas aprobadas en la selección: C01 6, F06 43, F07 82, F08 32, F
 - Los 23 documentos reales del panel coinciden con el diseño aprobado y se validaron contra el SDL. Profundidad dentro del máximo de 6 y costo máximo observado 501/5000 con páginas de hasta 50 e intervalos permitidos.
 - Aceptación real separada en Chromium sin interfaz, Linux. Se reutilizaron el provisionamiento P04 de E03 y la fábrica real en loopback con puerto efímero. Un rol de preparación insertó un ADMIN de prueba con bcrypt en la base descartable. Se verificaron login, resumen, detalle, catálogo, reportes, subida confirmada y limpieza de tablas al cerrar sesión. La única llamada REST del panel fue el POST de imagen. Sin errores de página, consola, CSP o HTTP 5xx. Se cerraron Chromium, HTTP, Apollo y el clúster propio. No se agregaron recorridos E04 ni cambios de configuración Playwright.
 - La tabla informa el alcance cuando hay más de 10.050 pedidos. El panel conserva el alias de imagen del TP4 durante la transición de C08.
+
+### Verificación posterior al archivado
+
+- `npm test -- --reporter=dot`, **707/707** en 78 archivos. La corrida incluyó C05-CA-03 con el diseño ya archivado. La selección adicional de CA-03 del panel aprobó **3/3**.
+- `openspec validate --all --strict`, **22/22**. `git diff --check` aprobado. Se consolidaron los ocho requisitos en `panel-administrativo-web` y la modificación aprobada de C01 en `cliente-graphql`.
