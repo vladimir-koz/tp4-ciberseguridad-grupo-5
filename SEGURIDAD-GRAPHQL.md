@@ -1,13 +1,13 @@
 # Seguridad GraphQL: fallas 25 a 32
 
-Base revisada: `dev` en `129acde` (08/12/2026).
+Base revisada: `dev` en `a116889` (08/12/2026).
 
 **Sobre la observación:** no se registró cómo se comportaba cada falla antes de corregirla. La explicación de cada riesgo es teórica; solo se informa como observado lo que figura en la sección de verificación.
 
 | Falla | Tema | Estado |
 |---|---|---|
-| 25 | Introspección en producción | Pendiente |
-| 26 | Abuso de alias | Parcial: falta el login GraphQL (F08) |
+| 25 | Introspección en producción | Integrada |
+| 26 | Abuso de alias | Integrada |
 | 27 | Consultas profundas | Integrada |
 | 28 | Consultas costosas | Integrada |
 | 29 | Batching | Integrada |
@@ -18,19 +18,19 @@ Base revisada: `dev` en `129acde` (08/12/2026).
 ## 25. Introspección abierta en producción
 
 - **Qué es:** cualquiera puede pedir el esquema completo y conocer tipos, campos y operaciones.
-- **Cómo se observó:** PENDIENTE.
-- **Cómo se corrigió:** PENDIENTE (S25). Apollo desactiva la introspección por defecto con `NODE_ENV=production`, pero el proyecto todavía no lo configura ni lo prueba de forma explícita.
-- **Test:** PENDIENTE.
+- **Cómo se observó:** PENDIENTE: observación manual.
+- **Cómo se corrigió:** en `src/app.ts`, `introspection` queda desactivada cuando el entorno es de producción y se agrega `ApolloServerPluginLandingPageDisabled`. Fuera de producción sigue disponible para desarrollar.
+- **Test:** `tests/integration/s25-introspeccion.test.ts` y `tests/resolvers/s25-introspeccion.test.ts`.
+- **Trazabilidad:** spec PR #55; PR #56; rojo `e594297`, verde `0f9c62b`.
 - **En un proyecto real:** además de desactivarla, publicaríamos el esquema solo en un registro interno. Ocultarlo no reemplaza la autorización.
 
 ## 26. Abuso de alias
 
 - **Qué es:** con alias, una sola petición repite el mismo campo muchas veces, por ejemplo varios intentos de login.
 - **Cómo se observó:** PENDIENTE: observación manual.
-- **Cómo se corrigió:** máximo 5 alias por operación seleccionada, contando fragments (`contarAlias`, en `src/graphql/seguridad.ts`). El rechazo es HTTP 400 `TOO_MANY_REQUESTS`. El presupuesto de 5 fallos cada 15 minutos está en `src/services/limite-intentos-login.ts`.
-- **Pendiente:** conectar ese presupuesto a la mutation de login (F08) y probarlo con el login real.
-- **Test:** `tests/integration/s26-alias.test.ts` (S26-CA-01, 03, 07) y `tests/integration/s26-intentos-login.test.ts` (S26-CA-05, 06).
-- **Trazabilidad:** PR #51; rojo `7c7f8c7`, verde `c10215b`.
+- **Cómo se corrigió:** máximo 5 alias por operación seleccionada, contando fragments (`contarAlias`), con HTTP 400 `TOO_MANY_REQUESTS`. Además, la mutation `login` consume el mismo presupuesto que el login REST: 5 fallos cada 15 minutos por IP (`src/services/limite-intentos-login.ts`).
+- **Test:** `tests/integration/s26-alias.test.ts`, `tests/integration/s26-intentos-login.test.ts` y `tests/integration/f08-autenticacion.test.ts` (F08-CA-06, cupo compartido).
+- **Trazabilidad:** S26: PR #51, rojo `7c7f8c7`, verde `c10215b`. Login GraphQL (F08): PR #53, rojo `483c7d0`, verde `feb1fbb`.
 - **En un proyecto real:** guardaríamos los intentos en un almacén compartido, para que el límite valga entre varias instancias y reinicios, y combinaríamos IP y cuenta.
 
 ## 27. Consultas profundas
@@ -90,11 +90,11 @@ Base revisada: `dev` en `129acde` (08/12/2026).
 
 ## Verificación
 
-Ejecutada por Claude en un entorno Linux sobre `129acde`:
+Ejecutada por Claude en un entorno Linux sobre `a116889`:
 
-- `npm run test:seguridad`: 121/121.
+- `npm run test:seguridad`: 258/258.
 - `npm run check:security`: 37/37 controles críticos.
 - `npm run typecheck`: sin errores.
-- `npm test`: 196/198. Las 2 fallas son de `f04-migracion`, porque ese entorno ejecutaba como root e `initdb` no lo permite.
+- `npm test`: no quedó verde. 436 pruebas pasaron, 3 fallaron y 20 se omitieron. Las fallas son de migración (`f04-migracion`, `f06-migracion-estados`) y la suite `e03-reset-seed` no llegó a ejecutarse. En `f04-migracion` la causa es que ese entorno ejecutaba como root; las demás no se diagnosticaron.
 
 Observación manual en localhost: PENDIENTE.
