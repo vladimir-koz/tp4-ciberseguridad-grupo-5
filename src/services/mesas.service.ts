@@ -1,5 +1,14 @@
-import { query } from '../db';
-import type { ReferenciaMesaPedido } from '../tipos';
+import { query, type PaginaConsulta } from '../db';
+import type { MesaPersistida, ReferenciaMesaPedido } from '../tipos';
+
+export async function listarHabilitadas(pagina: PaginaConsulta): Promise<MesaPersistida[]> {
+  const { rows } = await query<MesaPersistida>(
+    'SELECT id, numero FROM mesas WHERE habilitada ORDER BY numero, id',
+    [],
+    pagina,
+  );
+  return rows;
+}
 
 interface FilaReferencia {
   pedido_id: number;

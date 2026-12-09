@@ -55,6 +55,7 @@ type Query {
   producto(id: ID!): Producto
   pedido(id: ID!): Pedido
   pedidos(mesaId: Int, estado: EstadoPedido, limit: Int, offset: Int): [Pedido!]!
+  mesas(limit: Int, offset: Int): [Mesa!]!
   variedades: [Variedad!]!
   resenas(limit: Int, offset: Int): [Resena!]!
 }

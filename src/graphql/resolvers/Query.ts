@@ -1,6 +1,7 @@
 import { GraphQLError } from 'graphql';
 import * as catalogo from '../../services/catalogo.service';
 import * as comentarios from '../../services/comentarios.service';
+import { listarHabilitadas } from '../../services/mesas.service';
 import { listarParaPersonal, obtener as obtenerPedido } from '../../services/pedidos.service';
 import { exigirRol } from '../autorizacion';
 import { estadoAPersistido } from '../estado-pedido';
@@ -42,6 +43,9 @@ export const Query: QueryResolvers = {
   },
   async variedades() {
     return (await catalogo.variedades({ soloActivos: true })).map(aVariedad);
+  },
+  mesas(_raiz, argumentos) {
+    return listarHabilitadas(leerPaginacion(argumentos));
   },
   resenas(_raiz, argumentos) {
     return comentarios.listar(leerPaginacion(argumentos));

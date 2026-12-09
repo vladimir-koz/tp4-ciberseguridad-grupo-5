@@ -158,7 +158,7 @@
           <p class="eyebrow">Tu pedido</p>
           <h2>Armá tu pedido</h2>
           <p class="section-lead">
-            Elegí del menú y decinos en qué mesa lo servimos.
+            Elegí del menú y pedí para retirar en la barra o para una mesa.
           </p>
         </header>
 
@@ -170,16 +170,24 @@
           <h3>Datos del pedido</h3>
           <div class="grid-2">
             <label class="field">
-              <span>Mesa</span>
-              <input type="text" id="pedido-mesa" name="mesa" required minlength="1" maxlength="10" placeholder="Ej: 4">
+              <span>Mesa o retiro</span>
+              <select id="pedido-mesa" name="mesa" aria-describedby="pedido-estado-mesas">
+                <option value="">Para retirar</option>
+              </select>
             </label>
             <label class="field">
-              <span>Tu nombre</span>
-              <input type="text" id="pedido-cliente" name="cliente" required minlength="2" maxlength="40" placeholder="Ej: Ana">
+              <span>Tu nombre (opcional)</span>
+              <input type="text" id="pedido-cliente" name="cliente" minlength="2" maxlength="40" placeholder="Ej: Ana">
             </label>
           </div>
-          <button type="submit" class="btn btn-primary btn-block">Enviar pedido a la barra</button>
-          <p class="form-feedback" id="pedido-feedback"></p>
+          <p class="form-feedback" id="pedido-estado-mesas" role="status" hidden></p>
+          <button type="button" id="pedido-reintentar-mesas" class="link-danger" hidden>Reintentar carga de mesas</button>
+          <button type="submit" id="pedido-enviar" class="btn btn-primary btn-block">Enviar pedido a la barra</button>
+          <p class="form-feedback" id="pedido-feedback" role="status"></p>
+          <div id="pedido-confirmado" class="form-feedback is-ok" hidden>
+            <strong>Pedido #<output id="pedido-confirmado-id"></output> confirmado</strong>
+            <p id="pedido-confirmado-detalle"></p>
+          </div>
         </form>
       </div>
 
@@ -188,7 +196,7 @@
           <h3>Tu pedido</h3>
           <ul class="summary-list" id="resumen-carrito"></ul>
           <div class="summary-total">
-            <span>Total</span>
+            <span>Total estimado</span>
             <strong id="resumen-total">$ 0,00</strong>
           </div>
           <p class="muted small">Los precios se calculan en el servidor a partir

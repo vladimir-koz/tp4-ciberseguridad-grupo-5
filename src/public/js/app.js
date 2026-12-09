@@ -24,6 +24,22 @@ import { consultar } from './graphql.js';
     operationName: 'VariedadesMenu',
     query: 'query VariedadesMenu { variedades { nombre } }',
   };
+  const MESAS_PARA_PEDIDO = {
+    operationName: 'MesasParaPedido',
+    query: `query MesasParaPedido($limit: Int!, $offset: Int!) {
+      mesas(limit: $limit, offset: $offset) { id numero }
+    }`,
+  };
+  const CREAR_PEDIDO = {
+    operationName: 'CrearPedido',
+    query: `mutation CrearPedido($input: NuevoPedidoInput!) {
+      crearPedido(input: $input) { id estado total mesa { id numero } }
+    }`,
+  };
+  const ELEGIR_MODALIDAD = 'elegir';
+  const RECHAZOS_DE_PEDIDO = new Set([
+    'BAD_USER_INPUT', 'GRAPHQL_VALIDATION_FAILED', 'GRAPHQL_PARSE_FAILED', 'TOO_MANY_REQUESTS',
+  ]);
 
   var estado = {
     tipo: '',
@@ -31,6 +47,10 @@ import { consultar } from './graphql.js';
     q: '',
     carrito: cargarCarrito(),
     productos: null,
+    mesas: new Map(),
+    leyendoMesas: false,
+    avisoInventario: '',
+    enviandoPedido: false,
   };
   let generacion = 0;
   let temporizador;
@@ -58,6 +78,10 @@ import { consultar } from './graphql.js';
     const numero = Number(id);
     return Number.isInteger(numero) && numero >= 1 && numero <= 2147483647
       && (typeof id === 'number' || String(numero) === id);
+  }
+
+  function esEnteroGraphQL(valor) {
+    return Number.isInteger(valor) && valor >= -2147483648 && valor <= 2147483647;
   }
 
   /*
@@ -93,6 +117,7 @@ import { consultar } from './graphql.js';
       if (/^on/i.test(clave) || clave === 'style') return;
       if (clave === 'text') el.textContent = String(valor);
       else if (clave === 'class') el.className = String(valor);
+      else if (clave === 'disabled') el.disabled = Boolean(valor);
       else el.setAttribute(clave, String(valor));
     });
     agregarHijos(el, hijos);
@@ -176,7 +201,7 @@ import { consultar } from './graphql.js';
       && typeof valor.nombre === 'string'
       && (valor.tamanio === null || typeof valor.tamanio === 'string')
       && (valor.descripcion === null || typeof valor.descripcion === 'string')
-      && Number.isInteger(valor.precio) && valor.precio >= -2147483648 && valor.precio <= 2147483647
+      && esEnteroGraphQL(valor.precio)
       && (valor.variedad === null || esVariedad(valor.variedad));
   }
 
@@ -278,7 +303,9 @@ import { consultar } from './graphql.js';
         ]),
         h('div', { class: 'product-tags' }, tags),
         p.descripcion === null ? null : h('p', { class: 'product-desc', text: p.descripcion }),
-        h('button', { class: 'btn btn-ghost btn-agregar', 'data-id': p.id, text: 'Agregar' }),
+        h('button', {
+          class: 'btn btn-ghost btn-agregar', 'data-id': p.id, text: 'Agregar', disabled: estado.enviandoPedido,
+        }),
       ]);
     }));
   }
@@ -311,6 +338,7 @@ import { consultar } from './graphql.js';
   }
 
   function agregarAlCarrito(productoId) {
+    if (estado.enviandoPedido) return;
     const producto = estado.productos?.get(productoId);
     if (!producto || !tieneTexto(producto.nombre)) return;
 
@@ -333,6 +361,7 @@ import { consultar } from './graphql.js';
   }
 
   function cambiarCantidad(indice, delta) {
+    if (estado.enviandoPedido) return;
     var item = estado.carrito[indice];
     if (!item || !Number.isSafeInteger(item.cantidad + delta)) return;
     item.cantidad += delta;
@@ -342,6 +371,7 @@ import { consultar } from './graphql.js';
   }
 
   function quitarDelCarrito(indice) {
+    if (estado.enviandoPedido) return;
     estado.carrito.splice(indice, 1);
     guardarCarrito();
     renderCarrito();
@@ -391,38 +421,177 @@ import { consultar } from './graphql.js';
   }
 
   /* ---------------------------------------------------------------- pedidos */
-  function enviarPedido(evento) {
-    evento.preventDefault();
-    var feedback = $('#pedido-feedback');
-    feedback.className = 'form-feedback';
-    feedback.textContent = 'Enviando…';
+  function esMesa(mesa) {
+    return esObjeto(mesa) && typeof mesa.id === 'string' && idValido(mesa.id) && esEnteroGraphQL(mesa.numero);
+  }
 
-    postJSON('/pedidos', {
-      mesa: $('#pedido-mesa').value,
-      cliente: $('#pedido-cliente').value,
-      // El servidor exige enteros (validación de pedidos): el id sale de un
-      // atributo data-id o del localStorage como texto, así que se convierte.
-      items: estado.carrito.map(function (item) {
-        return { productoId: Number(item.id), cantidad: Number(item.cantidad) };
-      }),
-    }).then(function (resp) {
-      if (!resp.ok) {
-        // El mensaje del servidor se muestra como texto.
-        feedback.className = 'form-feedback is-error';
-        feedback.textContent = 'No pudimos enviar el pedido: ' + (resp.data.error || 'error desconocido');
+  function seleccionDeMesa() {
+    const selector = $('#pedido-mesa');
+    return selector.selectedIndex === -1 ? ELEGIR_MODALIDAD : selector.value;
+  }
+
+  function mostrarAvisoMesas(seleccion) {
+    const aviso = seleccion === ELEGIR_MODALIDAD ? 'Elegí otra mesa o la opción para retirar. ' : '';
+    mostrarAviso($('#pedido-estado-mesas'), (aviso + estado.avisoInventario).trim());
+  }
+
+  function renderMesas(seleccion) {
+    const opciones = [
+      h('option', { value: '', text: 'Para retirar' }),
+      ...Array.from(estado.mesas.values(), ({ id, numero }) => h('option', { value: id, text: 'Mesa ' + numero })),
+    ];
+    if (seleccion === ELEGIR_MODALIDAD) {
+      opciones.unshift(h('option', { value: ELEGIR_MODALIDAD, text: 'Elegí una modalidad', disabled: true }));
+    }
+    const selector = $('#pedido-mesa');
+    selector.replaceChildren(...opciones);
+    selector.value = seleccion;
+    mostrarAvisoMesas(seleccion);
+  }
+
+  function cambiarSeleccionDeMesa() {
+    const seleccion = seleccionDeMesa();
+    if (seleccion && !estado.mesas.has(seleccion)) {
+      renderMesas(ELEGIR_MODALIDAD);
+      return;
+    }
+    mostrarAvisoMesas(seleccion);
+  }
+
+  async function obtenerMesasParaPedido() {
+    const mesas = new Map();
+    for (let offset = 0; offset <= MAXIMO_OFFSET; offset += TAMANIO_PAGINA) {
+      const respuesta = await consultar(MESAS_PARA_PEDIDO, { limit: TAMANIO_PAGINA, offset });
+      const pagina = respuesta.data?.mesas;
+      if (!respuesta.ok || !Array.isArray(pagina) || pagina.length > TAMANIO_PAGINA || !pagina.every(esMesa)) {
+        return { mensaje: mensajeDeError(respuesta) };
+      }
+      for (const mesa of pagina) {
+        if (!mesas.has(mesa.id)) mesas.set(mesa.id, mesa);
+      }
+      if (pagina.length < TAMANIO_PAGINA) return { mesas, parcial: false };
+    }
+    return { mesas, parcial: true };
+  }
+
+  async function cargarMesasParaPedido() {
+    if (estado.leyendoMesas || estado.enviandoPedido) return;
+    estado.leyendoMesas = true;
+    const reintentar = $('#pedido-reintentar-mesas');
+    reintentar.disabled = true;
+    try {
+      const resultado = await obtenerMesasParaPedido();
+      const seleccion = seleccionDeMesa();
+      reintentar.hidden = Boolean(resultado.mesas);
+      if (!resultado.mesas) {
+        estado.avisoInventario = 'No se pudieron cargar las mesas. ' + resultado.mensaje;
+        mostrarAvisoMesas(seleccion);
         return;
       }
-      feedback.className = 'form-feedback is-ok';
-      feedback.textContent = '¡Pedido #' + resp.data.id + ' recibido! Total ' + money(resp.data.total) +
-        '. Te atendemos en la mesa ' + resp.data.mesa + '.';
+      estado.mesas = resultado.mesas;
+      estado.avisoInventario = resultado.parcial ? 'Se muestra una lista parcial de mesas.' : '';
+      renderMesas(seleccion && !estado.mesas.has(seleccion) ? ELEGIR_MODALIDAD : seleccion);
+    } finally {
+      estado.leyendoMesas = false;
+      reintentar.disabled = estado.enviandoPedido;
+    }
+  }
+
+  function prepararEntradaPedido() {
+    const mesa = seleccionDeMesa();
+    if (mesa && !estado.mesas.has(mesa)) return { error: 'Elegí una mesa disponible o la opción para retirar.' };
+
+    const cliente = $('#pedido-cliente').value.trim();
+    if (cliente && (cliente.length < 2 || cliente.length > 40)) {
+      return { error: 'El nombre de contacto debe tener entre 2 y 40 caracteres.' };
+    }
+    if (estado.carrito.length < 1 || estado.carrito.length > 20) {
+      return { error: 'El pedido debe contener entre 1 y 20 ítems en el carrito.' };
+    }
+    if (estado.carrito.some(({ id, cantidad }) => !idValido(id) || !Number.isInteger(cantidad) || cantidad < 1 || cantidad > 20)) {
+      return { error: 'Cada ítem del pedido debe tener un producto válido y una cantidad entera entre 1 y 20.' };
+    }
+    return { input: {
+      ...(mesa ? { mesaId: Number(mesa) } : {}),
+      ...(cliente ? { cliente } : {}),
+      items: estado.carrito.map(({ id, cantidad }) => ({ productoId: String(id), cantidad })),
+    } };
+  }
+
+  function fijarEnvioPedido(enviando) {
+    estado.enviandoPedido = enviando;
+    document.querySelectorAll('#pedido-enviar, #pedido-cliente, #pedido-mesa, #carrito button, .btn-agregar')
+      .forEach(control => { control.disabled = enviando; });
+    $('#pedido-reintentar-mesas').disabled = enviando || estado.leyendoMesas;
+  }
+
+  function mostrarAvisoPedido(mensaje, error = false) {
+    const feedback = $('#pedido-feedback');
+    feedback.className = error ? 'form-feedback is-error' : 'form-feedback';
+    mostrarAviso(feedback, mensaje);
+  }
+
+  function esConfirmacionPedido(pedido, mesaId) {
+    return esObjeto(pedido) && typeof pedido.id === 'string' && idValido(pedido.id)
+      && pedido.estado === 'PENDIENTE' && esEnteroGraphQL(pedido.total)
+      && (mesaId === undefined ? pedido.mesa === null : esMesa(pedido.mesa) && pedido.mesa.id === String(mesaId));
+  }
+
+  function mostrarComprobante(pedido) {
+    $('#pedido-confirmado-id').textContent = pedido.id;
+    const modalidad = pedido.mesa ? 'Mesa ' + pedido.mesa.numero : 'Para retirar en la barra';
+    $('#pedido-confirmado-detalle').textContent = 'Pendiente · ' + modalidad + ' · Total ' + money(pedido.total);
+    $('#pedido-confirmado').hidden = false;
+  }
+
+  function mostrarEnvioIncierto(detalle = '') {
+    const mensaje = 'No se pudo confirmar el pedido. Verificá si fue recibido antes de volver a enviarlo.';
+    mostrarAvisoPedido(detalle ? mensaje + ' ' + detalle : mensaje, true);
+  }
+
+  async function enviarPedido(evento) {
+    evento.preventDefault();
+    if (estado.enviandoPedido) return;
+    const { input, error } = prepararEntradaPedido();
+    if (error) {
+      mostrarAvisoPedido(error, true);
+      return;
+    }
+
+    fijarEnvioPedido(true);
+    mostrarAvisoPedido('Enviando…');
+    let actualizarMesas = false;
+    try {
+      const respuesta = await consultar(CREAR_PEDIDO, { input });
+      if (!respuesta.ok) {
+        const mensaje = mensajeDeError(respuesta);
+        const rechazo = respuesta.errores.every(({ codigo }) => RECHAZOS_DE_PEDIDO.has(codigo));
+        if (rechazo) {
+          mostrarAvisoPedido(mensaje, true);
+          actualizarMesas = input.mesaId !== undefined
+            && respuesta.errores.some(({ codigo }) => codigo === 'BAD_USER_INPUT');
+        } else {
+          mostrarEnvioIncierto(mensaje);
+        }
+        return;
+      }
+      const pedido = respuesta.data.crearPedido;
+      if (!esConfirmacionPedido(pedido, input.mesaId)) {
+        mostrarEnvioIncierto();
+        return;
+      }
+
+      mostrarComprobante(pedido);
       estado.carrito = [];
       guardarCarrito();
       renderCarrito();
       $('#form-pedido').reset();
-    }).catch(function () {
-      feedback.className = 'form-feedback is-error';
-      feedback.textContent = 'Error de conexión con el servidor.';
-    });
+      renderMesas('');
+      mostrarAvisoPedido('');
+    } finally {
+      fijarEnvioPedido(false);
+      if (actualizarMesas) void cargarMesasParaPedido();
+    }
   }
 
   /* --------------------------------------------------------------- reseñas */
@@ -520,11 +689,15 @@ import { consultar } from './graphql.js';
     });
 
     $('#form-pedido').addEventListener('submit', enviarPedido);
+    $('#pedido-mesa').addEventListener('change', cambiarSeleccionDeMesa);
+    $('#pedido-reintentar-mesas').addEventListener('click', () => { void cargarMesasParaPedido(); });
     $('#form-resena').addEventListener('submit', enviarReseña);
 
     // Carga inicial
     solicitarCatalogo();
     void cargarVariedades();
+    renderMesas('');
+    void cargarMesasParaPedido();
     cargarReseñas();
     renderCarrito();
   }

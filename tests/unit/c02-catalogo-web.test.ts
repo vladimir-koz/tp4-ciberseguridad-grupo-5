@@ -1,131 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { DocumentoFalso, ElementoFalso, type Nodo } from '../fixtures/dom-minimo';
-
-// Adapta el DOM de C07 a las APIs que usa la página pública.
-class ElementoMenu extends ElementoFalso {
-  private contenido: Nodo[] = [];
-  readonly reset = vi.fn();
-
-  override get textContent(): string { return super.textContent; }
-  override set textContent(valor: string) {
-    super.textContent = valor;
-    this.contenido = [String(valor)];
-  }
-
-  override append(...nodos: Nodo[]): void {
-    super.append(...nodos);
-    this.contenido.push(...nodos);
-  }
-
-  override replaceChildren(...nodos: Nodo[]): void {
-    this.contenido = [];
-    super.replaceChildren(...nodos);
-  }
-
-  get firstChild(): Nodo | undefined { return this.contenido[0]; }
-
-  appendChild(nodo: Nodo): Nodo {
-    this.append(nodo);
-    return nodo;
-  }
-
-  removeChild(nodo: Nodo): Nodo {
-    const restantes = [...this.contenido];
-    const indice = restantes.indexOf(nodo);
-    if (indice < 0) throw new Error('El nodo no pertenece al elemento');
-    restantes.splice(indice, 1);
-    this.replaceChildren(...restantes);
-    return nodo;
-  }
-
-  get classList() {
-    return {
-      add: (clase: string) => {
-        this.className = [...new Set([...this.className.split(/\s+/), clase])].join(' ').trim();
-      },
-      remove: (clase: string) => {
-        this.className = this.className.split(/\s+/).filter((nombre) => nombre !== clase).join(' ');
-      },
-      contains: (clase: string) => tieneClase(this, clase),
-    };
-  }
-
-  closest(selector: string): ElementoFalso | null {
-    for (let actual: ElementoFalso | null = this; actual; actual = actual.parent) {
-      if (coincide(actual, selector)) return actual;
-    }
-    return null;
-  }
-}
-
-function tieneClase(elemento: ElementoFalso, clase: string) {
-  return elemento.className.split(/\s+/).includes(clase);
-}
-
-function coincide(elemento: ElementoFalso, selector: string): boolean {
-  if (selector.startsWith('#')) return elemento.id === selector.slice(1);
-  if (selector.startsWith('.')) return tieneClase(elemento, selector.slice(1));
-  return elemento.tagName === selector.toUpperCase();
-}
-
-class DocumentoMenu extends DocumentoFalso {
-  readonly readyState = 'complete';
-  readonly body = new ElementoMenu('body');
-
-  override createElement(tag: string): ElementoMenu {
-    const elemento = new ElementoMenu(tag);
-    this.creados.push(elemento);
-    return elemento;
-  }
-
-  createTextNode(texto: string) { return texto; }
-  querySelectorAll(selector: string) { return this.body.buscar((elemento) => coincide(elemento, selector)); }
-  querySelector(selector: string) { return this.querySelectorAll(selector)[0] ?? null; }
-  getElementById(id: string) { return this.querySelector('#' + id); }
-}
-
-function prepararDOM() {
-  const documento = new DocumentoMenu();
-  function montar(padre: ElementoMenu, tag: string, id = '') {
-    const elemento = new ElementoMenu(tag, id);
-    padre.append(elemento);
-    return elemento;
-  }
-
-  const cafe = montar(documento.body, 'section', 'cafe');
-  const chips = ['espresso', 'filtrado', 'pasteleria', ''].map((tipo) => {
-    const chip = montar(cafe, 'button');
-    chip.className = tipo ? 'chip' : 'chip is-active';
-    chip.setAttribute('data-tipo', tipo);
-    return chip;
-  });
-  const origen = montar(cafe, 'select', 'filtro-variedad');
-  for (const opcion of ['Todos los orígenes', 'Colombia', 'Etiopía', 'Brasil']) {
-    const nodo = montar(origen, 'option');
-    nodo.textContent = opcion;
-    nodo.value = opcion === 'Todos los orígenes' ? '' : opcion;
-  }
-  const busqueda = montar(cafe, 'input', 'filtro-busqueda');
-  const resumen = montar(cafe, 'p', 'resultado-busqueda');
-  const grilla = montar(cafe, 'div', 'productos-grid');
-
-  const carrito = montar(documento.body, 'div', 'carrito');
-  montar(documento.body, 'ul', 'resumen-carrito');
-  const total = montar(documento.body, 'strong', 'resumen-total');
-  const pedido = montar(documento.body, 'form', 'form-pedido');
-  montar(pedido, 'input', 'pedido-mesa');
-  montar(pedido, 'input', 'pedido-cliente');
-  montar(pedido, 'p', 'pedido-feedback');
-
-  const resena = montar(documento.body, 'form', 'form-resena');
-  montar(resena, 'input', 'resena-autor');
-  montar(resena, 'textarea', 'resena-texto');
-  montar(resena, 'select', 'resena-calificacion');
-  montar(resena, 'p', 'resena-feedback');
-  const resenas = montar(documento.body, 'div', 'lista-resenas');
-
-  return { documento, cafe, chips, origen, busqueda, resumen, grilla, carrito, total, pedido, resena, resenas };
-}
+import type { ElementoFalso } from '../fixtures/dom-minimo';
+import { prepararDOM, tieneClase } from '../fixtures/dom-menu';
 
 type Producto = {
   id: string;
@@ -218,6 +93,12 @@ async function prepararMenu(opciones: Opciones = {}) {
       const gql = JSON.parse(String(init?.body)) as CuerpoGraphQL;
       solicitudes.push(gql);
       if (gql.operationName === 'VariedadesMenu') return opciones.variedades?.() ?? variedades('Colombia');
+      if (gql.operationName === 'MesasParaPedido') {
+        return json({ data: { mesas: [{ id: '104', numero: 4 }] } });
+      }
+      if (gql.operationName === 'CrearPedido') {
+        return json({ data: { crearPedido: { id: '7', estado: 'PENDIENTE', total: 7360, mesa: { id: '104', numero: 4 } } } });
+      }
       if (gql.operationName === 'Catalogo') {
         return leer({ gql, texto: gql.variables.filtro?.texto ?? '', offset: gql.variables.offset ?? 0 });
       }
@@ -571,17 +452,18 @@ test('C02-CA-07 conserva texto literal en tarjetas, opciones, búsqueda, carrito
   expect(menu.documento.creados.some((nodo) => nodo.tagName === 'STRONG' && nodo.textContent === 'No se pudo consultar el catálogo.')).toBe(false);
 });
 
-test('C02-CA-06 regresión REST del pedido conserva IDs y cantidades enteros y la cabecera CSRF', async () => {
+test('C02-CA-06 envía IDs canónicos y cantidades enteras de las líneas persistidas según F04', async () => {
   const menu = await prepararMenu({ guardado: JSON.stringify([{ ...lineaAnterior, id: '24' }]) });
-  menu.documento.getElementById('pedido-mesa')!.value = '1';
-  menu.documento.getElementById('pedido-cliente')!.value = 'Ana';
+  menu.mesa.value = '104';
+  await menu.mesa.disparar('change');
+  menu.cliente.value = 'Ana';
 
   expect((await menu.pedido.disparar('submit')).defaultPrevented).toBe(true);
   await esperar();
 
-  const init = menu.red.mock.calls.find(([ruta]) => ruta === '/api/pedidos')?.[1];
-  expect(init).toMatchObject({ method: 'POST', headers: { 'X-CSRF-Token': 'csrf-de-prueba' } });
-  expect(JSON.parse(String(init?.body))).toEqual({ mesa: '1', cliente: 'Ana', items: [{ productoId: 24, cantidad: 2 }] });
+  const pedido = menu.solicitudes.find(({ operationName }) => operationName === 'CrearPedido');
+  expect(pedido?.variables).toEqual({ input: { mesaId: 104, cliente: 'Ana', items: [{ productoId: '24', cantidad: 2 }] } });
+  expect(menu.red.mock.calls.some(([ruta]) => ruta === '/api/pedidos' || ruta === '/api/csrf-token')).toBe(false);
   expect(menu.lineas()).toEqual([]);
 });
 
