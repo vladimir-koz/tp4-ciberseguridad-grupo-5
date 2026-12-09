@@ -10,3 +10,7 @@ uploads/*
 
 # Configuración local de Codex
 /.codex/config.toml
+
+# Resultados de Playwright
+/test-results/
+/playwright-report/

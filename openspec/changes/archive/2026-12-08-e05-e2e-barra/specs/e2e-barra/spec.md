@@ -8,11 +8,11 @@ Demostrar en un navegador real, con la API y la base de test, que la barista pue
 
 ### Requirement: Datos de test repetibles antes de cada recorrido
 
-Cada test E2E de la barra SHALL comenzar con la base de test restaurada mediante `resetear` y `sembrar` de E03, ejecutados contra la API real levantada con `NODE_ENV=test`. Los datos propios del recorrido (por ejemplo, el pedido pendiente) SHALL crearse por la API pública después del seed.
+Cada test E2E de la barra SHALL comenzar con la base de test restaurada mediante `resetear` y `sembrar` de E03, ejecutados con el token de preparación del ejecutor contra la API real que levanta el entorno descartable de E03 con `NODE_ENV=test`. Los datos propios del recorrido (por ejemplo, el pedido pendiente) SHALL crearse por la API pública después del seed.
 
 #### Scenario: E05-CA-01 — Barista lleva un pedido pendiente hasta LISTO
 
-- **GIVEN** (Dado) la base de test restaurada con reset y seed, una barista sembrada y un pedido `PENDIENTE` de la mesa 4 creado con `crearPedido` por la API.
+- **GIVEN** (Dado) la base de test restaurada con reset y seed, la barista sembrada por E03 (`e2e_barista`) y un pedido `PENDIENTE` de la mesa 4 creado con `crearPedido` por la API.
 - **WHEN** (Cuando) la barista abre `/barra.html`, inicia sesión, usa «Empezar» sobre ese pedido y luego «Listo».
 - **THEN** (Entonces) el pedido aparece primero en «Pendientes» con «Mesa 4» y sus ítems, después en «En preparación», y finalmente sale de la cola activa; el seguimiento `pedido(id)` por la API devuelve `estado: LISTO`.
 

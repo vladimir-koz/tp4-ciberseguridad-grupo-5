@@ -196,6 +196,20 @@ no se confirma el cierre de PostgreSQL, el error informa el directorio
 del clúster descartable para su recuperación. E04 y E05 mantienen una
 única configuración Playwright que consume este contrato.
 
+### Recorridos E2E con Playwright (E05)
+
+Instalá una sola vez el navegador con `npx playwright install chromium`; queda
+fuera del repositorio. Con los requisitos de E03 cumplidos, ejecutá
+`npm run test:e2e`. El setup global (`tests/e2e/preparacion-global.ts`) llama a
+`iniciarEntornoE2E()` una vez por corrida y lo cierra al terminar. Los fixtures
+de `tests/e2e/fixtures.ts` ejecutan `resetear` y `sembrar` antes de cada caso y
+fallan si el navegador registra errores de consola, de página, de CSP o
+respuestas 5xx de `/graphql`. Hay un solo worker y Chromium. Si un caso falla,
+la traza queda en `test-results/` (ignorado por Git) y se abre con
+`npx playwright show-trace <ruta>/trace.zip`. Los recorridos nuevos (por ejemplo
+E04) agregan su `tests/e2e/*.spec.ts` e importan `test` y `expect` de
+`./fixtures`.
+
 ## Desarrollo con OpenSpec
 
 Instalá OpenSpec 1.16.1 como herramienta de desarrollo con Node.js 22.12 o superior:
