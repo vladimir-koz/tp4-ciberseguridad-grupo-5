@@ -1,0 +1,23 @@
+# Tareas C05 — Panel administrativo GraphQL
+
+## 1. Preparación y RED
+
+- [ ] 1.1 Registrar el PR humano de SPEC integrado, el SHA base y la conformidad de `trazabilidad.md`. Verificar P04, PostgreSQL 16 y puertos antes de las pruebas. Preservar el código del sitio, de la barra y del seguimiento C06.
+- [ ] 1.2 Escribir pruebas de navegador simulado en `tests/unit/c05-panel-admin.test.ts` para C05-CA-01/04/08. Reutilizar el DOM de pruebas existente. Cubrir arranque, identidad ADMIN y no ADMIN, revocación, login/logout y fallos, envío protegido de credenciales desde el formulario, resumen con IDs ascendentes de F06 y presentación descendente, bordes del offset, selección de detalle, transiciones, respuestas demoradas, envíos duplicados y errores conservando el último resultado.
+- [ ] 1.3 Completar `tests/unit/c05-panel-admin.test.ts` con C05-CA-03/05/06/07. Verificar pestañas y texto, proyecciones, formularios y errores. Cubrir importes con centavos, promedios con más de dos decimales, enteros grandes, coeficientes enviados como texto, filtros y fechas UTC. Ejercitar cambio de rol propio y ajeno, contraseña propia, moderación con nulos históricos y conectividad booleana. Validar documentos nombrados contra el SDL real, incluida la selección de ítems solo en el detalle.
+- [ ] 1.4 Para C05-CA-02/03, fijar el contrato del transporte en `tests/unit/c05-transporte-imagen.test.ts` y cubrir la frontera real con Supertest en `tests/integration/c05-imagenes.test.ts`. Verificar POST y JSON, credenciales y token de F09, éxito y publicación de la imagen, método, CSRF ausente, desfasado o de otra sesión, rechazos de rol y origen, firma, tipo, Base64, tope y ausencia de escritura en rechazos. Usar solo P04 verificado, uploads temporales y fixtures autorizadas. Cubrir archivo conservado y reintento acotado en los tests del panel.
+- [ ] 1.5 Adaptar durante RED solamente la verificación de exportaciones de C01-CA-07 en `tests/unit/c01-cliente-graphql.test.ts` al delta aprobado, conservando las comprobaciones de importación pura, CSP y el resto de la batería C01. Añadir patrones C05 mínimos en los proyectos `seguridad` y `seguridad-graphql` de Vitest para descubrir los casos HTTP y de UI/transporte.
+- [ ] 1.6 Ejecutar los tests específicos y las regresiones C01, F06, F07, F08, F09, S28, S30 y S32 pertinentes. Registrar comandos, SHA, resultados reales por criterio y motivos de fallos. Clasificar como regresiones los comportamientos que ya pasan. Fijar un commit RED local con `git ci-ia` para revisión, antes de cualquier cambio productivo.
+
+## 2. GREEN
+
+- [ ] 2.1 Tras autorización humana del RED, migrar `admin.html` y `admin.js` a C01/F08 y a la sesión ADMIN confirmada. Preservar CSP, pestañas y estructura visual. Retirar del panel el diagnóstico general y comprobar C05-CA-03/04/08.
+- [ ] 2.2 Migrar resumen, pedidos, detalle y cambio de estado. Aplicar la estrategia de paginación y límites de C05-CA-01/08 y reutilizar los permisos de F06 y S30.
+- [ ] 2.3 Migrar catálogo administrativo, reportes, usuarios, contraseña, moderación y conectividad. Conservar las formas de los decimales y los resultados confirmados. Ejecutar C05-CA-05/06/07 con las expectativas RED.
+- [ ] 2.4 Añadir `subirImagen` al transporte común, enlazar la emisión F09 y registrar la ruta definitiva con el mismo manejador que el alias transitorio. Ejecutar C05-CA-02/03 y las regresiones de C01, S32 y F09. Verificar las expectativas y fixtures fijados durante RED sin cambiarlos.
+
+## 3. Verificación integrada y entrega
+
+- [ ] 3.1 Ejecutar la batería específica, `npm run typecheck`, `npm test`, `npm run test:seguridad`, `npm run check:security`, `npm run test:e2e`, `openspec validate --all --strict` y `git diff --check`. Confirmar el descubrimiento de C05 en seguridad, la identidad de los tests y fixtures respecto del RED y la ausencia de cambios en SDL y Codegen. Validar cada documento del panel contra el SDL y medir costo y profundidad con las páginas del diseño.
+- [ ] 3.2 Verificar el panel real en Chromium con una instancia en loopback y un P04 descartable del banco existente. Preparar un ADMIN de fixture con bcrypt dentro de esa base verificada y limpiar la instancia al finalizar. Cubrir visualmente login, resumen, detalle, catálogo, reportes y confirmación de imagen, y registrar plataforma, pasos, resultado, consola, CSP y red sin datos sensibles. Reutilizar Playwright instalado sin cambiar el setup, las fixtures compartidas ni los recorridos E04/E05.
+- [ ] 3.3 Realizar commit GREEN local para revisión con resultados por criterio. Archivar mediante OpenSpec en un commit local separado cuando la etapa esté verificada y autorizada. E04 continúa desde `dev` después de la integración manual de C05.
