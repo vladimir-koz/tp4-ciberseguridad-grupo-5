@@ -29,7 +29,7 @@ export interface DatosProducto {
   gramos: number | null;
   precio_base: Numerico;
   precio_por_gramo: Numerico;
-  descripcion: string;
+  descripcion: string | null;
 }
 
 /** Fila de la tabla `productos`. */
