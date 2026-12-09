@@ -130,6 +130,7 @@ export type Producto = {
 
 export type Query = {
   __typename?: 'Query';
+  mesas: Array<Mesa>;
   pedido?: Maybe<Pedido>;
   pedidos: Array<Pedido>;
   producto?: Maybe<Producto>;
@@ -137,6 +138,12 @@ export type Query = {
   resenas: Array<Resena>;
   variedades: Array<Variedad>;
   yo?: Maybe<Usuario>;
+};
+
+
+export type QueryMesasArgs = {
+  limit?: InputMaybe<Scalars['Int']['input']>;
+  offset?: InputMaybe<Scalars['Int']['input']>;
 };
 
 
@@ -365,6 +372,7 @@ export type ProductoResolvers<ContextType = ContextoGraphQL, ParentType extends 
 };
 
 export type QueryResolvers<ContextType = ContextoGraphQL, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = {
+  mesas?: Resolver<Array<ResolversTypes['Mesa']>, ParentType, ContextType, Partial<QueryMesasArgs>>;
   pedido?: Resolver<Maybe<ResolversTypes['Pedido']>, ParentType, ContextType, RequireFields<QueryPedidoArgs, 'id'>>;
   pedidos?: Resolver<Array<ResolversTypes['Pedido']>, ParentType, ContextType, Partial<QueryPedidosArgs>>;
   producto?: Resolver<Maybe<ResolversTypes['Producto']>, ParentType, ContextType, RequireFields<QueryProductoArgs, 'id'>>;

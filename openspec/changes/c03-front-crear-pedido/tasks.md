@@ -37,14 +37,52 @@ Total final **29 aprobadas y 28 fallidas** en 57 casos. De los casos nuevos C03,
 
 ## 2. GREEN
 
-- [ ] 2.1 Incorporar `Query.mesas` con `Mesa` y el servicio de lectura parametrizado. Reutilizar S28, S30 y F04. Regenerar ambas salidas Codegen y comprobar que la composición de test conserva sus mutaciones exclusivas.
-- [ ] 2.2 Migrar el selector y formulario de pedidos con C01. Enviar solo las variables válidas, reservar el intento antes de llamar a la mutación, conservar el estado ante errores y mostrar el comprobante a partir del resultado confirmado. Preservar C02 y las reseñas REST.
-- [ ] 2.3 Revisar el diff de producción frente a los criterios y comprobar byte a byte que los casos del commit RED, incluidas las expectativas migradas de C02, se mantienen durante GREEN.
+- [x] 2.1 Incorporar `Query.mesas` con `Mesa` y el servicio de lectura parametrizado. Reutilizar S28, S30 y F04. Regenerar ambas salidas Codegen y comprobar que la composición de test conserva sus mutaciones exclusivas.
+- [x] 2.2 Migrar el selector y formulario de pedidos con C01. Enviar solo las variables válidas, reservar el intento antes de llamar a la mutación, conservar el estado ante errores y mostrar el comprobante a partir del resultado confirmado. Preservar C02 y las reseñas REST.
+- [x] 2.3 Revisar el diff de producción frente a los criterios y comprobar byte a byte que los casos del commit RED, incluidas las expectativas migradas de C02, se mantienen durante GREEN.
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar las pruebas específicas y las regresiones de C02, F04, S28, S30 y pedidos REST correspondientes. Ejecutar Codegen dos veces y comparar ambas salidas, luego `npm run typecheck` y `npm test`.
-- [ ] 3.2 Ejecutar `npm run test:seguridad`, `npm run check:security`, `npm run test:e2e`, `openspec validate --all --strict` y `git diff --check`. Usar P04 verificado y la configuración compartida Playwright y E03/E05. Registrar comandos, resultados y limitaciones reales.
+- [x] 3.1 Ejecutar las pruebas específicas y las regresiones de C02, F04, S28, S30 y pedidos REST correspondientes. Ejecutar Codegen dos veces y comparar ambas salidas, luego `npm run typecheck` y `npm test`.
+- [x] 3.2 Ejecutar `npm run test:seguridad`, `npm run check:security`, `npm run test:e2e`, `openspec validate --all --strict` y `git diff --check`. Usar P04 verificado y la configuración compartida Playwright y E03/E05. Registrar comandos, resultados y limitaciones reales.
+
+### Evidencia GREEN e integrada
+
+- RED `6a1ab59e0f53aaf2e6c102d1250ce316dbae9932` publicado en `origin/feat/front-crear-pedido`. Los tres archivos de pruebas del commit y el fixture `dom-menu.ts` se compararon byte a byte con RED. El diff de GREEN sobre `tests/` quedó vacío.
+- `Query.mesas` reutiliza la lectura SQL acotada de PostgreSQL, la paginación S28 y la protección por campo de `Mesa.pedidos` de S30. El formulario usa las variables de F04, conserva las líneas válidas de C02 y muestra el ID, modalidad y total confirmados en el comprobante. Un rechazo no reintenta la mutación. Si cambia el inventario y la selección deja de ser válida, el usuario debe elegir de forma explícita antes de volver a enviar.
+- Se verificó P04 con PostgreSQL 16.15 y el rol operativo para HTTP. E03 y E05 reutilizaron PostgreSQL 16 descartable con puertos loopback efímeros. En una verificación puntual con Chromium sobre otro entorno descartable de E03, la opción Mesa 4 usó el ID GraphQL y la opción de retiro usó el valor vacío, sin errores de página ni CSP. La aceptación completa de la compra en navegador sigue en E04.
+
+```bash
+npx --no-install vitest run --project unitarios --project resolvers --project http \
+  c03- c02- f04- s28- s30- tests/pedidos.test.ts
+c03_codegen=$(mktemp -d)
+npm run codegen
+cp src/graphql/generated/resolvers-types.ts src/graphql/generated/resolvers-test-types.ts "$c03_codegen/"
+npm run codegen
+cmp "$c03_codegen/resolvers-types.ts" src/graphql/generated/resolvers-types.ts
+cmp "$c03_codegen/resolvers-test-types.ts" src/graphql/generated/resolvers-test-types.ts
+npm run typecheck
+npm test
+npm run test:seguridad
+npm run check:security
+npm run test:e2e
+openspec validate --all --strict
+git diff --check
+git diff --exit-code 6a1ab59 -- tests
+```
+
+| Verificación | Resultado observado |
+| --- | --- |
+| Pruebas C03 | 29 de 29, en 2 archivos. Aprobados los seis criterios. |
+| Selección C03, C02, F04, S28, S30 y pedidos REST | 123 de 123 en 17 archivos. |
+| Codegen común | Idéntico byte a byte. SHA-256 `77ece525a576c24ac8e0f1dd68788ab8904541054e2da6680b6be1fd1b603558`. |
+| Codegen de test | Idéntico byte a byte. SHA-256 `89206785bb28f8212b84a05339bdb05cefc86ca3600f2f0741e2be102b357403`. `resetear` y `sembrar` permanecen exclusivos de test. |
+| TypeScript | Aprobado. |
+| Suite general | 516 de 516 en 69 archivos. |
+| Seguridad | 258 de 258 en 32 archivos. |
+| Checklist estático | 37 de 37 críticos. Permanecen los avisos previos `AUTH-13` y `CFG-05`. |
+| E05 en Chromium | 2 de 2 con la configuración Playwright compartida. |
+| OpenSpec y diff | OpenSpec 18 de 18 en modo estricto antes del archivo. `git diff --check` aprobado. |
 
 ## Workflow follow-up
 
