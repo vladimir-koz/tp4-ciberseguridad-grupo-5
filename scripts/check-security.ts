@@ -510,10 +510,10 @@ const CONTROLES: Control[] = [
     id: 'CMD-02',
     categoria: 'Inyección de comandos',
     titulo: 'El comando se ejecuta sin shell y con argumentos separados',
-    detalle: 'Usar spawn("ping", ["-c", "3", host], { shell: false }).',
+    detalle: 'Usar execFile con argumentos separados, sin shell y con tiempo y salida acotados.',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
-    patron: /spawn\s*\(|execFile\s*\(/,
+    archivos: ['src/services/conexion.service.ts'],
+    patron: /ejecutar\('ping', argumentos, \{ shell: false, timeout: .*maxBuffer:/,
     critico: true,
   },
   {
@@ -523,8 +523,8 @@ const CONTROLES: Control[] = [
     detalle:
       'Sólo se permite consultar a los servidores de proveedor conocidos: el resto se rechaza.',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
-    patron: /whitelist|lista blanca|permitidos|HOSTS|validos/i,
+    archivos: ['src/services/conexion.service.ts'],
+    patron: /DESTINOS_PERMITIDOS\.find\(permitido => permitido === normalizado\)/,
     critico: true,
   },
 

@@ -76,7 +76,7 @@ function estaVencida(sesion: Sesion, ahora: number): boolean {
   return ahora >= sesion.expiraEn || ahora >= sesion.creadaEn + TTL_MAXIMO_MS;
 }
 
-function identificadorEfectivo(req: Request): string | null {
+export function identificadorEfectivo(req: Request): string | null {
   const actualizado = identificadoresPorPeticion.get(req);
   return actualizado === undefined ? leerCookies(req).sid ?? null : actualizado;
 }
@@ -141,6 +141,15 @@ export function destruirSesion(req: Request): void {
 export function revocarSesionesDeUsuario(idUsuario: UsuarioSesion['id']): void {
   for (const [id, sesion] of sesiones) {
     if (sesion.usuario.id === idUsuario) sesiones.delete(id);
+  }
+}
+
+/** Refresca el perfil sin regenerar la sesión ni renovar sus vencimientos. */
+export function actualizarPerfilDeSesiones({ id, username, nombre }: Pick<UsuarioSesion, 'id' | 'username' | 'nombre'>): void {
+  for (const sesion of sesiones.values()) {
+    if (sesion.usuario.id !== id) continue;
+    sesion.usuario.username = username;
+    sesion.usuario.nombre = nombre;
   }
 }
 

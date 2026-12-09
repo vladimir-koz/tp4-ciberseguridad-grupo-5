@@ -1,14 +1,19 @@
 import { test, beforeAll as before, describe } from 'vitest';
 import assert from 'node:assert/strict';
-import { agente, prepararBase, postConToken, productoPorNombre } from './helpers';
+import { agente, login, prepararBase, postConToken, productoPorNombre, type Agente } from './helpers';
+import { claveF09, cuentaF09 } from './fixtures/f09-http';
 
 describe('Reportes', () => {
+  let admin: Agente;
   before(async () => {
     await prepararBase();
+    const cuenta = await cuentaF09('f09_regresion_reportes', 'admin');
+    admin = agente();
+    assert.equal((await login(admin, cuenta.username, claveF09)).status, 200);
   });
 
   test('GET /api/reportes/facturacion devuelve el total facturado', async () => {
-    const res = await agente().get('/api/reportes/facturacion');
+    const res = await admin.get('/api/reportes/facturacion');
     assert.equal(res.status, 200);
     assert.equal(typeof Number(res.body.facturado), 'number');
     assert.equal(typeof Number(res.body.pedidos), 'number');
@@ -16,7 +21,7 @@ describe('Reportes', () => {
 
   test('la facturación crece al crear un pedido', async () => {
     const brasil = await productoPorNombre('Espresso Pocillo Brasil'); // $5020
-    const antes = await agente().get('/api/reportes/facturacion');
+    const antes = await admin.get('/api/reportes/facturacion');
 
     const pedido = await postConToken(agente(), '/api/pedidos', {
       mesa: '9',
@@ -31,7 +36,7 @@ describe('Reportes', () => {
       `el total del pedido está mal calculado (${pedido.body.total})`
     );
 
-    const despues = await agente().get('/api/reportes/facturacion');
+    const despues = await admin.get('/api/reportes/facturacion');
     const antesTotal = Number(antes.body.facturado);
     const despuesTotal = Number(despues.body.facturado);
 
@@ -49,13 +54,13 @@ describe('Reportes', () => {
   });
 
   test('GET /api/reportes/cantidad-vendida agrupa por tipo', async () => {
-    const res = await agente().get('/api/reportes/cantidad-vendida');
+    const res = await admin.get('/api/reportes/cantidad-vendida');
     assert.equal(res.status, 200);
     assert.equal(typeof res.body.cantidadVendida, 'object');
   });
 
   test('GET /api/reportes/mas-vendido devuelve el producto más vendido', async () => {
-    const res = await agente().get('/api/reportes/mas-vendido');
+    const res = await admin.get('/api/reportes/mas-vendido');
     assert.equal(res.status, 200);
     if (res.body.producto) {
       assert.ok(res.body.producto.nombre);
@@ -64,7 +69,7 @@ describe('Reportes', () => {
   });
 
   test('GET /api/reportes/ventas-por-variedad filtra por origen', async () => {
-    const res = await agente().get('/api/reportes/ventas-por-variedad?variedad=Brasil');
+    const res = await admin.get('/api/reportes/ventas-por-variedad?variedad=Brasil');
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(res.body.ventas));
   });

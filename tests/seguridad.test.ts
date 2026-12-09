@@ -45,6 +45,7 @@ import {
   limpiarDatosDePrueba,
 } from './helpers';
 import type { Pedido, PedidoItem, ProductoConPrecio } from '../src/tipos';
+import { claveF09, cuentaF09 } from './fixtures/f09-http';
 
 /** Cuerpo JSON de una petición. */
 type Cuerpo = Record<string, unknown>;
@@ -208,7 +209,10 @@ describe('Seguridad · Inyección SQL', () => {
   });
 
   test('el reporte por origen NO filtra otras tablas con UNION', async () => {
-    const res = await agente().get(
+    const cuenta = await cuentaF09('sec_reportes_f09', 'admin');
+    const { res: acceso, cookies } = await autenticar(cuenta.username, claveF09);
+    assert.equal(acceso.status, 200);
+    const res = await conSesion(cookies).get(
       `/api/reportes/ventas-por-variedad?variedad=${encodeURIComponent(
         "Brasil' UNION SELECT username, password, 1, 1 FROM usuarios--"
       )}`

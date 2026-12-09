@@ -2,13 +2,13 @@ import express from 'express';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { execFile } from 'child_process';
 
 import config from '../config';
 import * as catalogo from '../services/catalogo.service';
 import * as usuarios from '../services/usuarios.service';
+import { diagnosticarConexion, MENSAJE_DESTINO_INVALIDO, normalizarDestino } from '../services/conexion.service';
 import { requiereSesion, requiereRol } from '../middleware/auth';
-import type { Rol, Usuario } from '../tipos';
+import type { Rol, UsuarioSesion } from '../tipos';
 
 const router = express.Router();
 
@@ -41,7 +41,7 @@ function validarId(valor: string): number | null {
 }
 
 /** Datos de un usuario que se pueden mostrar: nunca la contraseña (ni su hash). */
-function usuarioPublico(usuario: Usuario) {
+function usuarioPublico(usuario: UsuarioSesion & { creado_en: Date }) {
   const { id, username, rol, nombre, creado_en } = usuario;
   return { id, username, rol, nombre, creado_en };
 }
@@ -77,7 +77,7 @@ router.put('/usuarios/:id', async (req, res, next) => {
       return res.status(400).json({ error: 'La contraseña no se puede modificar desde esta operación.' });
     }
 
-    const cambios: Partial<Usuario> = {};
+    const cambios: usuarios.CambiosCuenta = {};
 
     if (username !== undefined) {
       if (typeof username !== 'string' || !FORMATO_USERNAME.test(username)) {
@@ -108,10 +108,11 @@ router.put('/usuarios/:id', async (req, res, next) => {
       if (req.usuario.id === id && rol !== req.usuario.rol) {
         return res.status(403).json({ error: 'No podés cambiar tu propio rol.' });
       }
-      cambios.rol = rol;
+      // El mismo rol propio es un no-op incluso si otra sesión acaba de revocarlo.
+      if (req.usuario.id !== id) cambios.rol = rol;
     }
 
-    if (Object.keys(cambios).length === 0) {
+    if (Object.keys(cambios).length === 0 && rol === undefined) {
       return res.status(400).json({ error: 'No hay cambios para aplicar.' });
     }
 
@@ -185,9 +186,7 @@ router.delete('/productos/:id', async (req, res, next) => {
 /**
  * POST /api/admin/cambiar-contrasena
  *
- * Exige token anti-CSRF (middleware/csrf.ts) y la contraseña se guarda con
- * bcrypt (usuarios.service). FALLA pendiente: sin límite de intentos ni
- * política de longitud/complejidad.
+ * Usa el token anti-CSRF y cambia únicamente la contraseña de la cuenta autenticada.
  */
 router.post('/cambiar-contrasena', async (req, res, next) => {
   try {
@@ -195,65 +194,30 @@ router.post('/cambiar-contrasena', async (req, res, next) => {
     if (!nueva || typeof nueva !== 'string') {
       return res.status(400).json({ error: 'Falta la contraseña nueva.' });
     }
-    // FALLA: no se valida la longitud ni la complejidad de la contraseña.
-    // (`req.usuario!`: requiereSesion ya garantizó que hay un usuario.)
-    await usuarios.cambiarPassword(req.usuario!.id, nueva);
-    // No se devuelve el usuario: la respuesta incluía la contraseña.
+    if (!usuarios.esContrasenaNuevaValida(nueva)) {
+      return res.status(400).json({ error: 'La contraseña nueva debe tener entre 1 y 72 bytes válidos.' });
+    }
+    if (!await usuarios.cambiarPassword(req.usuario!.id, nueva)) {
+      return res.status(404).json({ error: 'Usuario no encontrado.' });
+    }
     res.json({ mensaje: 'Contraseña actualizada.' });
   } catch (err) {
     next(err);
   }
 });
 
-/**
- * Servidores que se pueden probar desde el panel (lista blanca).
- * Sólo destinos propios del entorno: nunca se hace ping a sistemas ajenos.
- * Para agregar un proveedor real, sumarlo acá (y al <select> de admin.html).
- */
-const HOSTS_PERMITIDOS: readonly string[] = ['db', 'localhost', '127.0.0.1'];
-
-/** Límites del proceso de ping. */
-const PING_PAQUETES = '3';
-const PING_ESPERA_SEGUNDOS = '2';
-const PING_TIMEOUT_MS = 10_000;
-const PING_SALIDA_MAX = 64 * 1024;
-
-/**
- * POST /api/admin/probar-conexion
- *
- * Inyección de comandos (OWASP A03:2021). Defensas:
- *  1. El host se valida contra una LISTA BLANCA: cualquier otro valor
- *     (incluidos `;`, `&&`, `|`, `$()`) se rechaza antes de ejecutar nada.
- *  2. `ping` se ejecuta con execFile, con los argumentos en un array y
- *     `shell: false`: no hay /bin/sh que interprete operadores, así que el
- *     host es siempre UN argumento de ping y nunca un comando nuevo.
- *  3. El proceso tiene tiempo y salida acotados.
- */
-router.post('/probar-conexion', (req, res) => {
+/** Conserva la respuesta del panel REST. GraphQL solo expone conectividad. */
+router.post('/probar-conexion', async (req, res, next) => {
   const { host } = req.body || {};
-  const destino = typeof host === 'string' ? host.trim().toLowerCase() : '';
+  const destino = typeof host === 'string' ? normalizarDestino(host) : undefined;
+  if (!destino) return res.status(400).json({ error: MENSAJE_DESTINO_INVALIDO });
 
-  if (!HOSTS_PERMITIDOS.includes(destino)) {
-    return res.status(400).json({
-      error: 'Servidor no permitido. Elegí uno de la lista de servidores habilitados.',
-    });
+  try {
+    const { comando, salida, detalle, error } = await diagnosticarConexion(destino);
+    res.json({ comando, salida, error: detalle || (error ? 'El servidor no respondió al ping.' : null) });
+  } catch (error) {
+    next(error);
   }
-
-  const argumentos = ['-c', PING_PAQUETES, '-W', PING_ESPERA_SEGUNDOS, destino];
-
-  execFile(
-    'ping',
-    argumentos,
-    { shell: false, timeout: PING_TIMEOUT_MS, maxBuffer: PING_SALIDA_MAX },
-    (error, stdout, stderr) => {
-      res.json({
-        // Sólo para mostrar en el panel: NO se ejecuta como texto de shell.
-        comando: ['ping', ...argumentos].join(' '),
-        salida: stdout,
-        error: stderr || (error ? 'El servidor no respondió al ping.' : null),
-      });
-    }
-  );
 });
 
 /** Tipos de imagen admitidos. */

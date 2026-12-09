@@ -1,7 +1,9 @@
 import express from 'express';
+import { requiereRol, requiereSesion } from '../middleware/auth';
 import * as reportes from '../services/reportes.service';
 
 const router = express.Router();
+router.use(requiereSesion, requiereRol('admin'));
 
 /** GET /api/reportes/facturacion — cuánto se facturó. */
 router.get('/facturacion', async (req, res, next) => {
@@ -41,9 +43,7 @@ router.get('/ticket-promedio', async (req, res, next) => {
 
 /**
  * GET /api/reportes/ventas-por-variedad?variedad=
- *
- * FALLA — Inyección SQL: el origen se concatena en la consulta.
- * No se exige autenticación ni rol para ver la facturación.
+
  */
 router.get('/ventas-por-variedad', async (req, res, next) => {
   try {

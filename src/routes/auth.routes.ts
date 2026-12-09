@@ -34,21 +34,16 @@ router.post('/login', async (req, res, next) => {
         return { resultado: 'fallo', valor: undefined };
       }
 
-      const usuario = await usuarios.autenticar(username, password);
-
-      if (!usuario) {
+      const autenticado = await usuarios.autenticar(username, password);
+      const sesion = autenticado && await usuarios.emitirSesionAutenticada(autenticado, identidad => {
+        crearSesion(req, res, identidad);
+      });
+      if (!sesion) {
         res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
         return { resultado: 'fallo', valor: undefined };
       }
 
-      const sesion = {
-        id: usuario.id,
-        username: usuario.username,
-        rol: usuario.rol,
-        nombre: usuario.nombre,
-      };
-      crearSesion(req, res, sesion);
-      res.json({ mensaje: `¡Bienvenido, ${usuario.nombre}!`, usuario: sesion });
+      res.json({ mensaje: `¡Bienvenido, ${sesion.nombre}!`, usuario: sesion });
       return { resultado: 'exito', valor: undefined };
     });
 

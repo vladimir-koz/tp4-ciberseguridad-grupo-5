@@ -111,3 +111,79 @@ type Mutation {
   crearResena(texto: String!, puntaje: Int!): Resena!
   eliminarResena(id: ID!): Boolean!
 }
+
+extend type Query {
+  usuarios: [Usuario!]!
+  usuariosPaginados(limit: Int, offset: Int): [Usuario!]!
+  productosAdmin(activo: Boolean = true, limit: Int, offset: Int): [ProductoAdministrado!]!
+  variedadesAdmin: [Variedad!]!
+  facturacion: Facturacion!
+  cantidadVendidaPorTipo(limit: Int, offset: Int): [CantidadVendidaPorTipo!]!
+  masVendido: ProductoMasVendido
+  ticketPromedio: TicketPromedio!
+  ventasPorVariedad(variedad: String!, limit: Int, offset: Int): [VentaPorVariedad!]!
+  reportePorOrigen(desde: String, hasta: String): [ReporteOrigen!]!
+}
+
+extend type Mutation {
+  cambiarRol(usuarioId: ID!, rol: Rol!): Usuario!
+  actualizarUsuario(usuarioId: ID!, input: ActualizarUsuarioInput!): Usuario!
+  crearProducto(input: ProductoAdministradoInput!): ProductoAdministrado!
+  actualizarProducto(productoId: ID!, input: ActualizarProductoInput!, activo: Boolean): ProductoAdministrado!
+  desactivarProducto(productoId: ID!): ProductoAdministrado!
+  cambiarContrasenaPropia(nueva: String!): Boolean!
+  probarConexion(host: String!): Boolean!
+  csrfTokenImagenes: String!
+}
+
+input ActualizarUsuarioInput {
+  usuario: String
+  nombre: String
+}
+
+input ProductoAdministradoInput {
+  nombre: String!
+  tipo: TipoProducto!
+  variedad: String
+  tamanio: String
+  gramosCafe: Int
+  precioBase: String! = "0"
+  precioPorGramo: String! = "0"
+  descripcion: String
+}
+
+input ActualizarProductoInput {
+  nombre: String
+  tipo: TipoProducto
+  variedad: String
+  tamanio: String
+  gramosCafe: Int
+  precioBase: String
+  precioPorGramo: String
+  descripcion: String
+}
+
+type ProductoAdministrado {
+  id: ID!
+  nombre: String!
+  tipo: String!
+  variedad: String
+  tamanio: String
+  gramosCafe: Int
+  descripcion: String
+  activo: Boolean!
+  precioBase: String!
+  precioPorGramo: String!
+  precio: Int
+}
+
+type Facturacion { facturado: String!, pedidos: String! }
+type CantidadVendidaPorTipo { tipo: String!, unidades: String! }
+type ProductoMasVendido { id: ID!, nombre: String!, tipo: String!, unidades: String! }
+type TicketPromedio { promedio: String! }
+type VentaPorVariedad { variedad: String!, nombre: String!, unidades: String!, total: String! }
+type ReporteOrigen {
+  origen: String!
+  unidades: Int!
+  facturado: Int!
+}
