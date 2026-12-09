@@ -2,12 +2,38 @@
 
 ## 1. RED
 
-- [ ] 1.1 Registrar el PR y el SHA de la SPEC aprobada por otro integrante, incluida la firma aditiva de `Query.mesas`. Crear la rama de implementación desde `dev` actualizado y verificar los permisos, esquema y destino P04.
-- [ ] 1.2 C03-CA-02 · En `tests/integration/c03-mesas.test.ts` usar la fábrica real y la preparación P04 para comprobar el inventario habilitado, ID distinto del número, orden, páginas y límites S28. Probar `UNAUTHENTICATED` por campo al seleccionar `Mesa.pedidos` sin sesión, conservando `id` y `numero`. Si hace falta una mesa deshabilitada, reutilizar la fixture P04 existente.
-- [ ] 1.3 C03-CA-01, CA-03 y CA-04 · En `tests/unit/c03-pedido-web.test.ts` importar la entrada pública real, reutilizar el DOM mínimo de C07 y simular `fetch` como en C02. Comprobar el contrato de ambas operaciones, la selección devuelta de mesas, retiro, contacto opcional, ambos formatos de ID y los bordes de cantidades y lista. Contrastar la estimación del carrito con la confirmación de $17.220, el ID mostrado, la modalidad y el vaciado solo después del éxito.
-- [ ] 1.4 C03-CA-05 · Con promesas controladas, enviar dos veces y accionar el carrito durante un intento. Simular un rechazo de dominio, datos parciales con errores, respuesta inválida y fallo de red. Verificar envío único, liberación de controles, conservación de datos y ausencia de reintento automático.
-- [ ] 1.5 C03-CA-06 · Migrar exclusivamente el caso unitario C02-CA-06 que exige el envío REST desde el formulario, según el delta del carrito. Mantener el caso de reseñas REST y las demás expectativas de C02. Conservar las pruebas del contrato servidor REST de `tests/pedidos.test.ts`. Verificar carga del módulo bajo CSP y mensajes como texto.
-- [ ] 1.6 Ejecutar RED sobre el código de `dev` previo a GREEN. Registrar los fallos funcionales por criterio y las regresiones aprobadas. Registrar los archivos de pruebas que quedarán fijados antes de implementar.
+- [x] 1.1 Registrar el PR y el SHA de la SPEC aprobada por otro integrante, incluida la firma aditiva de `Query.mesas`. Crear la rama de implementación desde `dev` actualizado y verificar los permisos, esquema y destino P04.
+- [x] 1.2 C03-CA-02 · En `tests/integration/c03-mesas.test.ts` usar la fábrica real y la preparación P04 para comprobar el inventario habilitado, ID distinto del número, orden, páginas y límites S28. Probar `UNAUTHENTICATED` por campo al seleccionar `Mesa.pedidos` sin sesión, conservando `id` y `numero`. Si hace falta una mesa deshabilitada, reutilizar la fixture P04 existente.
+- [x] 1.3 C03-CA-01, CA-03 y CA-04 · En `tests/unit/c03-pedido-web.test.ts` importar la entrada pública real, reutilizar el DOM mínimo de C07 y simular `fetch` como en C02. Comprobar el contrato de ambas operaciones, la selección devuelta de mesas, retiro, contacto opcional, ambos formatos de ID y los bordes de cantidades y lista. Contrastar la estimación del carrito con la confirmación de $17.220, el ID mostrado, la modalidad y el vaciado solo después del éxito.
+- [x] 1.4 C03-CA-05 · Con promesas controladas, enviar dos veces y accionar el carrito durante un intento. Simular un rechazo de dominio, datos parciales con errores, respuesta inválida y fallo de red. Verificar envío único, liberación de controles, conservación de datos y ausencia de reintento automático.
+- [x] 1.5 C03-CA-06 · Migrar exclusivamente el caso unitario C02-CA-06 que exige el envío REST desde el formulario, según el delta del carrito. Mantener el caso de reseñas REST y las demás expectativas de C02. Conservar las pruebas del contrato servidor REST de `tests/pedidos.test.ts`. Verificar carga del módulo bajo CSP y mensajes como texto.
+- [x] 1.6 Ejecutar RED sobre el código de `dev` previo a GREEN. Registrar los fallos funcionales por criterio y las regresiones aprobadas. Registrar los archivos de pruebas que quedarán fijados antes de implementar.
+
+### Evidencia RED
+
+- SPEC `ee4f27f` integrada mediante el PR #73. Base `826db6e19260c743065f707dee077c3d7953d851`, rama `feat/front-crear-pedido`. La confirmación de la integración del PR permitió iniciar RED con el contrato aditivo de `mesas`.
+- P04 verificado en `127.0.0.1:5434` con `esDestinoP04` y PostgreSQL 16.15. El rol operativo tiene lectura sobre `mesas` y carece de permisos de escritura. Se verificaron la mesa habilitada con ID distinto del número, una mesa deshabilitada y la restricción F06. Supertest usó los fixtures y la limpieza reservada de P04.
+- Se extrajo el adaptador DOM de C02 a un fixture reutilizable sobre el DOM mínimo de C07. Se sustituyó únicamente la expectativa del envío web REST de C02-CA-06 por la entrada F04. Los otros casos C02 conservan sus expectativas y la suite de servidor pedidos REST sigue vigente.
+
+```bash
+npx --no-install vitest run --project unitarios --project http \
+  tests/unit/c03-pedido-web.test.ts tests/integration/c03-mesas.test.ts \
+  tests/unit/c02-catalogo-web.test.ts tests/pedidos.test.ts
+npm run typecheck
+openspec validate --all --strict
+git diff --check
+```
+
+| Criterio | Fallos RED de C03 | Regresiones nuevas aprobadas | Resultado observado |
+| --- | ---: | ---: | --- |
+| C03-CA-01 | 1 | 1 | El contrato F04 real ya confirma $17.220 en P04. La interfaz REST ignora esa respuesta GraphQL y no publica el ID del comprobante. |
+| C03-CA-02 | 6 | 0 | `Query.mesas` no figura en el SDL base. La validación de Apollo rechaza tanto la lectura y selección S30 como las peticiones paginadas antes de evaluar los argumentos. |
+| C03-CA-03 | 8 | 0 | No hubo mutación C01. El cliente REST reenvió entradas que C03 debe rechazar antes de enviar y no distinguió ID de mesa, retiro ni variables de F04. |
+| C03-CA-04 | 4 | 0 | El formulario usa texto libre, sin lectura dinámica de mesas ni conservación de una selección inválida para corregirla. |
+| C03-CA-05 | 7 | 0 | El cliente REST carece de reserva del intento y consume su éxito simulado. Las ramas GraphQL simuladas de rechazo, respuesta incierta y red quedan sin ejecutar hasta GREEN. |
+| C03-CA-06 | 1 | 1 | Aprobó el módulo servido desde el mismo origen bajo CSP. El aviso GraphQL de la interfaz quedó sin alcanzar; el flujo de reseñas REST pasó en C02. |
+
+Total final **29 aprobadas y 28 fallidas** en 57 casos. De los casos nuevos C03, 2 fueron regresiones aprobadas y 27 fallos RED. La prueba migrada de C02-CA-06 también falló. Pasaron las otras 22 de C02 y las 5 de pedidos REST. Una corrida de preparación detectó que faltaba exportar el selector de clases del fixture compartido. Se corrigió la referencia en el banco y la última corrida y TypeScript se ejecutaron sin ese error.
 
 ## 2. GREEN
 
