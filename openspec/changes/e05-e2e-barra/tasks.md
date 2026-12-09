@@ -1,6 +1,6 @@
 # Tareas E05
 
-Las casillas corresponden a la implementación posterior a la revisión de la spec y a la integración de E03. Cada caso automatizado lleva el identificador literal del CA en el nombre del test. Si el recorrido pasa desde el primer intento (la barra ya existe), registrarlo como regresión con su resultado real.
+Las casillas corresponden a la implementación posterior a la revisión de la spec y a la integración de E03 (integrado en `dev` con `iniciarEntornoE2E`). Cada caso automatizado lleva el identificador literal del CA en el nombre del test. Si el recorrido pasa desde el primer intento (la barra ya existe), registrarlo como regresión con su resultado real.
 
 ## Cobertura automatizada por criterio
 
@@ -12,9 +12,9 @@ Las casillas corresponden a la implementación posterior a la revisión de la sp
 
 ## 1. Preparación y pruebas
 
-- [ ] 1.1 Confirmar sobre `dev` actualizado que E03 está integrado y revisar el contrato de `resetear` y `sembrar` (argumentos, datos y credenciales sembradas). Acordar con Jano (E04) quién incorpora `playwright.config.ts` y `test:e2e`. Si algo difiere del diseño, corregir esta spec en un commit propio.
-- [ ] 1.2 Si todavía no existe: agregar `@playwright/test@1.58.2` fijado, `playwright.config.ts` y el script `test:e2e`, coordinando el lockfile; instalar Chromium con `npx playwright install chromium`. Verificar con `npx playwright --version`.
-- [ ] 1.3 Escribir `tests/e2e/barra.spec.ts` con E05-CA-01 y E05-CA-02, el reset y seed en `beforeEach` y el fixture de E05-CA-03. Ejecutar `npm run test:e2e` y registrar el resultado real (rojo por infraestructura faltante o regresión si pasa).
+- [x] 1.1 Confirmar sobre `dev` actualizado que E03 está integrado y revisar el contrato de `resetear` y `sembrar` (argumentos, datos y credenciales sembradas). Acordar con Jano (E04) quién incorpora `playwright.config.ts` y `test:e2e`. Si algo difiere del diseño, corregir esta spec en un commit propio. Resultado: E03 entrega su propio entorno descartable y token de preparación, sin usuarios demo; el diseño pasa de `webServer` a un setup global con `iniciarEntornoE2E()` y a las cuentas `e2e_*`. E04 depende de C03 y C04, así que E05 incorpora la configuración común.
+- [ ] 1.2 Si todavía no existe: agregar `@playwright/test@1.65.2` fijado, `playwright.config.ts`, `tests/e2e/preparacion-global.ts`, `tests/e2e/fixtures.ts`, el script `test:e2e` y las salidas de Playwright en `.gitignore`, coordinando el lockfile; instalar Chromium con `npx playwright install chromium`. Verificar con `npx playwright --version`.
+- [ ] 1.3 Escribir `tests/e2e/barra.spec.ts` con E05-CA-01 y E05-CA-02, usando los fixtures automáticos de reset y seed y de errores del navegador (E05-CA-03). Ejecutar `npm run test:e2e` y registrar el resultado real (rojo por infraestructura faltante o regresión si pasa).
 
 ## 2. Implementación en verde
 
