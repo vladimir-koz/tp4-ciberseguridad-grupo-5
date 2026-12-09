@@ -242,12 +242,12 @@ test('C01-CA-06 rechaza descriptores y variables inválidos antes de fetch', asy
   expect(fetchSimulado).not.toHaveBeenCalled();
 });
 
-test('C01-CA-07 exporta solo consultar y carga sin DOM ni efectos', async () => {
+test('C01-CA-07 exporta consultar y la excepción de imágenes, sin efectos al cargar', async () => {
   vi.resetModules();
   const modulo = await importarCliente();
 
   expect('document' in globalThis).toBe(false);
-  expect(Object.keys(modulo)).toStrictEqual(['consultar']);
+  expect(Object.keys(modulo).sort()).toStrictEqual(['consultar', 'subirImagen']);
   expect(modulo.consultar).toBeTypeOf('function');
   expect(fetchSimulado).not.toHaveBeenCalled();
 });
