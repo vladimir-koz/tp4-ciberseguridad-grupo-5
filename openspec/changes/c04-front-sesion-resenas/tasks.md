@@ -2,12 +2,38 @@
 
 ## 1. RED
 
-- [ ] 1.1 Registrar el PR y SHA de SPEC revisada e integrada. Crear rama de implementación desde `dev` actualizado, verificar los contratos F07/F08 y comprobar la identidad efectiva de P04 antes de usar Supertest.
-- [ ] 1.2 C04-CA-01 a CA-03 · En `tests/unit/c04-sesion-resenas-web.test.ts` usar la entrada pública, el DOM mínimo compartido y `fetch` simulado. Cubrir `yo` vigente, nulo y fallido, login con credenciales originales, rechazos controlados y cierre verdadero o incierto. Verificar bloqueo simultáneo, borrado de contraseña, reconciliación con `yo`, borrador y listado público.
-- [ ] 1.3 C04-CA-04 · Comprobar la lectura sin sesión y nulos históricos, páginas de 20, orden, deduplicación, página corta y tope de `offset`. Simular error inicial y en continuación y comprobar que se conserva la última lista y se reintenta la página correspondiente.
-- [ ] 1.4 C04-CA-05 y CA-06 · Probar texto original en los bordes Unicode, blancos y puntaje, autor obtenido de F07 y publicación única. Simular vencimiento, rechazo de dominio, datos parciales con errores, respuesta inválida y red. Verificar borrador intacto, ausencia de reintento automático y recarga vigente tras éxito. Cubrir descarte de una página anterior tras publicar y recuperación de la lista.
-- [ ] 1.5 C04-CA-07 · Migrar solo los casos de convivencia de reseñas REST en `tests/unit/c02-catalogo-web.test.ts` y `tests/unit/c03-pedido-web.test.ts`. Conservar las demás aserciones y las regresiones HTTP REST de F07/F08. En `tests/integration/c04-sesion-resenas.test.ts` comprobar la página pública bajo CSP y el recorrido real de `yo`, login, alta con autor de sesión, lista pública y logout sobre P04.
-- [ ] 1.6 Ejecutar los casos de C04 y las regresiones relacionadas sobre la base previa a GREEN. Registrar comandos, fallos funcionales por criterio, aprobaciones previas y cualquier incidencia del banco. Fijar las pruebas y fixtures en el commit RED.
+- [x] 1.1 Registrar el PR y SHA de SPEC revisada e integrada. Crear rama de implementación desde `dev` actualizado, verificar los contratos F07/F08 y comprobar la identidad efectiva de P04 antes de usar Supertest.
+- [x] 1.2 C04-CA-01 a CA-03 · En `tests/unit/c04-sesion-resenas-web.test.ts` usar la entrada pública, el DOM mínimo compartido y `fetch` simulado. Cubrir `yo` vigente, nulo y fallido, login con credenciales originales, rechazos controlados y cierre verdadero o incierto. Verificar bloqueo simultáneo, borrado de contraseña, reconciliación con `yo`, borrador y listado público.
+- [x] 1.3 C04-CA-04 · Comprobar la lectura sin sesión y nulos históricos, páginas de 20, orden, deduplicación, página corta y tope de `offset`. Simular error inicial y en continuación y comprobar que se conserva la última lista y se reintenta la página correspondiente.
+- [x] 1.4 C04-CA-05 y CA-06 · Probar texto original en los bordes Unicode, blancos y puntaje, autor obtenido de F07 y publicación única. Simular vencimiento, rechazo de dominio, datos parciales con errores, respuesta inválida y red. Verificar borrador intacto, ausencia de reintento automático y recarga vigente tras éxito. Cubrir descarte de una página anterior tras publicar y recuperación de la lista.
+- [x] 1.5 C04-CA-07 · Migrar solo los casos de convivencia de reseñas REST en `tests/unit/c02-catalogo-web.test.ts` y `tests/unit/c03-pedido-web.test.ts`. Conservar las demás aserciones y las regresiones HTTP REST de F07/F08. En `tests/integration/c04-sesion-resenas.test.ts` comprobar la página pública bajo CSP y el recorrido real de `yo`, login, alta con autor de sesión, lista pública y logout sobre P04.
+- [x] 1.6 Ejecutar los casos de C04 y las regresiones relacionadas sobre la base previa a GREEN. Registrar comandos, fallos funcionales por criterio, aprobaciones previas y cualquier incidencia del banco. Fijar las pruebas y fixtures en el commit RED.
+
+### Evidencia RED
+
+- SPEC `f4b90758b13e0d21e55e4aea86a0a2b76a2236ad` integrada mediante PR #75. Base `982ba60c5bd447f30e542232cbe338e457a5c45a`, rama `feat/front-sesion-resenas`.
+- P04 en `127.0.0.1:5434` confirmado por `esDestinoP04` y PostgreSQL 16.15. Se comprobaron permisos restringidos del rol operativo, el esquema de comentarios y la restricción de F06. Las pruebas HTTP reutilizan la preparación y limpieza de P04.
+- Se extendió el fixture DOM compartido para representar los nuevos campos y se mantuvieron operativos los controles heredados durante RED. Las únicas expectativas anteriores que cambiaron pertenecen a los dos casos de reseñas REST en las suites de interfaz C02 y C03. Las pruebas de backend y las demás aserciones se compararon con la base y permanecen iguales.
+
+```bash
+npx --no-install vitest run --project unitarios --project http \
+  c04- tests/unit/c02-catalogo-web.test.ts tests/unit/c03-pedido-web.test.ts f07-resenas f08-
+npm run typecheck
+openspec validate --all --strict
+git diff --check
+```
+
+| Criterio | Fallos observados |
+| --- | --- |
+| C04-CA-01 | Dos casos web fallaron porque el formulario sigue disponible sin identidad confirmada y todavía acepta el autor manual. La comprobación HTTP compartida con CA-07 detectó la ausencia de acceso por POST y el campo de autor heredado. |
+| C04-CA-02 | Siete fallaron porque la vista aún no consulta `yo` ni procesa el inicio de sesión, los rechazos de F08 o una confirmación incierta. |
+| C04-CA-03 | Cuatro fallaron porque faltan el cierre en la vista, la reserva del intento y la relectura de identidad. |
+| C04-CA-04 | Cuatro fallaron porque la vista lee el listado REST sin el control paginado, los casos nulos ni la recuperación de C01. |
+| C04-CA-05 | Ocho fallaron porque el formulario conserva el envío REST y no ejecuta los controles ni la renovación previstos. |
+| C04-CA-06 | Seis fallaron porque la vista no alcanza los errores GraphQL simulados ni recupera la sesión vencida. |
+| C04-CA-07 | El caso web falló por el uso de REST y la ausencia de operaciones de sesión. El caso HTTP compartido se contó en CA-01. |
+
+La corrida final dio **119 aprobadas y 35 fallidas en 154 casos**. C04 aportó 34 casos nuevos con 33 fallos RED y una regresión aprobada. La regresión HTTP de F07/F08 ejecutó con la misma cookie la identidad, el inicio, la publicación con autor de sesión, la lectura pública y el cierre, y verificó el rechazo al publicar después del cierre. También fallaron las dos expectativas de interfaz migradas de C02 y C03. Sus otras 42 pruebas y 76 pruebas de F07/F08 pasaron. TypeScript, OpenSpec estricto y el diff pasaron. Ningún fallo final fue de infraestructura.
 
 ## 2. GREEN
 
