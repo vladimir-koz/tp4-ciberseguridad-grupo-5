@@ -133,3 +133,40 @@ export async function consultar(operacion, variables = {}) {
   }
   return fallo(status, 'http', 'HTTP_ERROR', mensajesHttp.get(status) ?? 'No se pudo completar la solicitud.');
 }
+
+export async function subirImagen(carga, token) {
+  if (!esObjeto(carga) || !esTexto(carga.nombre) || !esTexto(carga.contenidoBase64)
+    || typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) {
+    return fallo(null, 'solicitud_invalida', 'SOLICITUD_INVALIDA', 'La solicitud de imagen no es válida.');
+  }
+
+  let respuesta;
+  try {
+    respuesta = await fetch('/api/admin/imagenes', {
+      method: 'POST',
+      credentials: 'same-origin',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': token },
+      body: JSON.stringify({ nombre: carga.nombre, contenidoBase64: carga.contenidoBase64 }),
+    });
+  } catch {
+    return fallo(null, 'red', 'ERROR_RED', 'No se pudo conectar con el servidor.');
+  }
+
+  const { status } = respuesta;
+  const datos = await leerSobre(respuesta);
+  if (status === 201 && esObjeto(datos) && esTexto(datos.mensaje)
+    && typeof datos.url === 'string' && /^\/uploads\/[a-f0-9-]+\.(png|jpe?g|gif|webp)$/i.test(datos.url)
+    && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(datos.tipo)
+    && Number.isSafeInteger(datos.bytes) && datos.bytes > 0 && datos.bytes <= 512 * 1024) {
+    const { mensaje, url, tipo, bytes } = datos;
+    return { ok: true, status, data: { mensaje, url, tipo, bytes }, errores: [] };
+  }
+  if (status === 403 && datos?.codigo === 'csrf_invalido') {
+    return fallo(status, 'http', 'csrf_invalido', 'Token anti-CSRF inválido o ausente.');
+  }
+  if (respuesta.ok) {
+    return fallo(status, 'respuesta_invalida', 'RESPUESTA_INVALIDA', 'La respuesta del servidor no es válida.');
+  }
+  return fallo(status, 'http', 'HTTP_ERROR', 'No se pudo subir la imagen.');
+}

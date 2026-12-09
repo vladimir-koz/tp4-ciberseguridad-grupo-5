@@ -289,7 +289,7 @@ function detectarTipoImagen(buffer: Buffer): TipoImagen | null {
  *  5. Al servir /uploads (app.ts) sólo se entregan imágenes, con una CSP
  *     "sandbox" que impide ejecutar contenido activo.
  */
-router.post('/subir-archivo', (req, res, next) => {
+router.post(['/imagenes', '/subir-archivo'], (req, res, next) => {
   try {
     const { nombre, contenidoBase64 } = req.body || {};
 
