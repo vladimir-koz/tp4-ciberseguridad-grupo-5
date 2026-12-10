@@ -74,7 +74,7 @@ El sitio SHALL conservar texto y puntaje ante una mutación rechazada o incierta
 
 ### Requirement: Convivencia con catálogo, pedidos y transporte vigente
 
-El sitio SHALL mantener catálogo, carrito y creación de pedidos mientras migra sesión y reseñas a C01. SHALL conservar la carga de módulos del mismo origen, los controles de F01, F07 y F08 y los contratos REST de servidor durante la transición.
+El sitio SHALL mantener catálogo, carrito y creación de pedidos mientras migra sesión y reseñas a C01. SHALL conservar la carga de módulos del mismo origen, los controles de F01, F07 y F08.
 
 #### Scenario: C04-CA-07 — Publicación GraphQL y compatibilidad del sitio
 

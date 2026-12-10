@@ -88,7 +88,7 @@ La migración SHALL conservar filas, fechas, estados, textos de mesa, cantidades
 
 - **GIVEN** (Dado) una base TP4 con fechas válidas, un pedido histórico de más de 20 ítems, una mesa con coincidencia aprobada, un texto sin coincidencia y un pedido sin dato histórico de mesa.
 - **WHEN** (Cuando) se aplica la migración con el rol autorizado, se verifica el catálogo de mesas con el rol operativo y se crea un retiro por GraphQL.
-- **THEN** (Entonces) existen la FK anulable y el índice, se exige una fecha válida y solo se vincula la coincidencia aprobada y se conservan las filas previas, incluidos sus IDs, importes, orden y textos. El retiro nuevo se distingue del histórico sin dato y devuelve `mesa: null`. El rol operativo puede leer mesas y carece de permisos de DDL y de escritura sobre el catálogo. Las respuestas REST existentes conservan su contrato.
+- **THEN** (Entonces) existen la FK anulable y el índice, se exige una fecha válida y solo se vincula la coincidencia aprobada y se conservan las filas previas, incluidos sus IDs, importes, orden y textos. El retiro nuevo se distingue del histórico sin dato y devuelve `mesa: null`. El rol operativo puede leer mesas y carece de permisos de DDL y de escritura sobre el catálogo. Las proyecciones consultables pasan por GraphQL.
 
 ### Requirement: Comprobaciones previas de compatibilidad histórica
 

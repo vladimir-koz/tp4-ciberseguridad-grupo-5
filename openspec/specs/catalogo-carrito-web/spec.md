@@ -60,7 +60,7 @@ El carrito SHALL conservar su clave y la forma existente de las líneas guardada
 - **WHEN** (Cuando) se recarga la página, se cambia de filtro o se agrega otra unidad desde la tarjeta
 - **THEN** (Entonces) las líneas y cantidades reaparecen al recargar y sobreviven al cambio de filtro. Al agregar desde la tarjeta se conserva una sola línea con su cantidad incrementada y se actualiza el unitario de esa línea al valor mostrado
 - **AND** (Y) si el arreglo guardado combina líneas válidas e inválidas, se omiten solo las inválidas y se restauran las válidas con su orden y sus valores originales, incluidos los IDs numéricos del carrito anterior
-- **AND** (Y) restar a cero y quitar eliminan la línea. El formulario público envía IDs de producto canónicos y cantidades enteras según F04. El endpoint REST existente conserva su contrato durante la transición
+- **AND** (Y) restar a cero y quitar eliminan la línea. El formulario público envía IDs de producto canónicos y cantidades enteras según F04.
 
 ### Requirement: Presentación segura del catálogo y del carrito
 

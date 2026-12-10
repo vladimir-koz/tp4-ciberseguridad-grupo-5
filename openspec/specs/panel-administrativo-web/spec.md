@@ -19,7 +19,7 @@ El panel SHALL mantener el resumen, últimos pedidos, tabla, detalle y transicio
 
 ### Requirement: Excepción REST protegida de imágenes
 
-La imagen SHALL cargarse mediante el transporte compartido a `POST /api/admin/imagenes` con un token de `csrfTokenImagenes` y la sesión vigente. La ruta SHALL compartir el manejador y los controles del TP4 con su alias transitorio.
+La imagen SHALL cargarse mediante el transporte compartido a `POST /api/admin/imagenes` con un token de `csrfTokenImagenes` y la sesión vigente. La ruta SHALL conservar el manejador y los controles del TP4. El alias transitorio SHALL quedar retirado.
 
 #### Scenario: C05-CA-02 — Subida enlazada a la sesión ADMIN
 

@@ -32,7 +32,7 @@
 
 - [x] 3.1 Ejecutar pruebas focalizadas, `npm run typecheck`, `npm test`, `npm run test:seguridad`, `npm run check:security`, `npm run test:e2e`, `openspec validate --all --strict` y `git diff --check`. Verificar descubrimiento, resultados, limpieza y fallos de checker sobre fixtures negativos. Comprobar el healthcheck Docker en el proyecto aislado previsto cuando el entorno esté disponible, sin intervenir servicios existentes.
 - [x] 3.2 Comprobar el alcance final de puertos y rutas, la igualdad del SDL y Codegen, la lista de operaciones activas, las expectativas RED intactas y la cobertura de los 57 casos originales y fallas 1–32. Anotar comandos, conteos reales, pendientes y resultados por criterio.
-- [ ] 3.3 Tras revisión de GREEN, archivar con evidencia y actualizar los propósitos transitorios de las especificaciones consolidadas. Dejar D03, D04, D05 y E06 en su flujo previsto.
+- [x] 3.3 Tras revisión de GREEN, archivar con evidencia y actualizar los propósitos transitorios de las especificaciones consolidadas. Dejar D03, D04, D05 y E06 en su flujo previsto.
 
 ### Evidencia GREEN
 
