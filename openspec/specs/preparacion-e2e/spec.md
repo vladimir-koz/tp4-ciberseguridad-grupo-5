@@ -67,7 +67,7 @@ Cada reset o siembra confirmados SHALL invalidar las sesiones existentes en la i
 
 - **GIVEN** (Dado) sesiones válidas de la instancia, incluidas sesiones con cookies almacenadas en un navegador
 - **WHEN** (Cuando) una preparación termina con éxito o se revierte
-- **THEN** (Entonces) tras el éxito las cookies viejas dejan de identificar usuarios en REST y GraphQL, y el siguiente login con una cuenta sembrada emite una sesión nueva. Tras un rechazo o rollback la sesión original sigue siendo válida
+- **THEN** (Entonces) tras el éxito las cookies viejas dejan de identificar usuarios por GraphQL, y el siguiente login con una cuenta sembrada emite una sesión nueva. Tras un rechazo o rollback la sesión original sigue siendo válida
 
 ### Requirement: Exclusión mutua y aislamiento de corridas
 

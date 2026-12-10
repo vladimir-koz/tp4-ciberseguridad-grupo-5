@@ -1,3 +1,4 @@
+import { csrfFixtureF09 } from '../fixtures/f09-http';
 import { once } from 'node:events';
 import { readFile, readdir } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
@@ -190,17 +191,15 @@ async function sesionConCsrf(rol: 'admin' | 'cliente'): Promise<{ cookie: string
   const sid = cookieCruda(res).split(';', 1)[0];
   expect(sid).toMatch(/^sid=.+/);
 
-  const csrf = await request(aplicacion.app).get('/api/csrf-token').set('Cookie', sid);
-  expect(csrf.status).toBe(200);
-  const semilla = cookieCruda(csrf).split(';', 1)[0];
-  expect(semilla).toMatch(/^csrf=.+/);
-  const { token }: { token: string } = csrf.body;
-  expect(token).toMatch(/^[0-9a-f]{64}$/);
-  return { cookie: `${sid}; ${semilla}`, token };
+  if (rol === 'cliente') return csrfFixtureF09(sid.slice(4));
+  const csrf = await request(aplicacion.app).post('/graphql').set('Cookie', sid)
+    .send({ operationName: 'TokenS32', query: 'mutation TokenS32 { csrfTokenImagenes }' });
+  expect(csrf.body.errors).toBeUndefined();
+  return { cookie: `${sid}; ${cookieCruda(csrf).split(';', 1)[0]}`, token: csrf.body.data.csrfTokenImagenes };
 }
 
 function subir(cuerpo: string, cookie: string, token?: string) {
-  const peticion = request(aplicacion.app).post('/api/admin/subir-archivo')
+  const peticion = request(aplicacion.app).post('/api/admin/imagenes')
     .set('Host', host).set('Origin', origenPropio)
     .set('Content-Type', tipoJson).set('Cookie', cookie);
   if (token !== undefined) peticion.set('X-CSRF-Token', token);

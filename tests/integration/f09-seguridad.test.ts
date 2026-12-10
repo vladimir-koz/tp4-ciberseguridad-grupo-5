@@ -6,7 +6,7 @@ import { query } from '../../src/db';
 import { sesiones } from '../../src/middleware/sesion';
 import {
   claveF09, clienteF09, cookiesF09, cuentaF09, erroresF09, graphqlF09, hostF09, loginF09,
-  origenF09, tokenRestF09, type ClienteF09,
+  origenF09, type ClienteF09,
 } from '../fixtures/f09-http';
 
 let aplicacion: Awaited<ReturnType<typeof crearAplicacion>>;
@@ -29,47 +29,11 @@ async function agente(cuenta?: string) {
   return visitante;
 }
 
-async function insertarResena() {
-  const { rows: [resena] } = await query<{ id: number }>(
-    'INSERT INTO comentarios (autor, texto, calificacion) VALUES ($1, $2, $3) RETURNING id',
-    [cliente, 'Reseña de fixture de moderación', 4],
-  );
-  return resena.id;
-}
-
-async function existeResena(id: number) {
-  const { rows } = await query('SELECT id FROM comentarios WHERE id = $1', [id]);
-  return rows.length === 1;
-}
-
-test.each([
-  { identidad: undefined, estado: 401 },
-  { identidad: cliente, estado: 403 },
-  { identidad: admin, estado: 200 },
-])('F09-CA-11 borrado REST con CSRF válido aplica el permiso de sesión y rol ($estado)', async ({ identidad, estado }) => {
-  const id = await insertarResena();
-  const visitante = await agente(identidad);
-  const token = await tokenRestF09(visitante);
-  const res = await visitante.delete('/api/comentarios/' + id)
-    .set('Host', hostF09).set('Origin', origenF09).set('X-CSRF-Token', token);
-  expect.soft(res.status).toBe(estado);
-  expect(await existeResena(id)).toBe(estado !== 200);
-});
-
-test('F09-CA-11 conserva la exigencia CSRF antes de borrar aun para ADMIN', async () => {
-  const id = await insertarResena();
-  const visitante = await agente(admin);
-  const res = await visitante.delete('/api/comentarios/' + id).set('Host', hostF09).set('Origin', origenF09);
-  expect(res.status).toBe(403);
-  expect(res.body.codigo).toBe('csrf_invalido');
-  expect(await existeResena(id)).toBe(true);
-});
-
 const tokenGraphQL = 'mutation PruebaF09 { csrfTokenImagenes }';
 const imagen = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+X1sAAAAASUVORK5CYII=';
 
 function subir(visitante: ClienteF09, token: string, origen = origenF09, contenidoBase64 = imagen) {
-  return visitante.post('/api/admin/subir-archivo').set('Host', hostF09)
+  return visitante.post('/api/admin/imagenes').set('Host', hostF09)
     .set('Origin', origen).set('X-CSRF-Token', token).send({ nombre: 'fixture-f09.png', contenidoBase64 });
 }
 
@@ -136,8 +100,8 @@ test.each([
 });
 
 test('F09-CA-13 login serial y token producen el par válido de la sesión final', async () => {
-  const visitante = await agente(cliente);
-  const anterior = await tokenRestF09(visitante);
+  const visitante = await agente(admin);
+  const { token: anterior } = await tokenEmitidoEnGraphQL(visitante);
   const respuesta = await graphqlF09(visitante, `mutation PruebaF09($usuario: String!, $clave: String!) {
     login(usuario: $usuario, contrasena: $clave) { rol }
     csrfTokenImagenes

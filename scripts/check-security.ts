@@ -38,6 +38,7 @@ interface Control {
   patron: RegExp;
   /** Si el archivo coincide con esta expresión, se saltea. */
   excepcion?: RegExp;
+  requisitos?: ReadonlyArray<{ archivo: string; patron: RegExp }>;
   critico: boolean;
 }
 
@@ -209,7 +210,7 @@ const CONTROLES: Control[] = [
     detalle:
       'El texto de las reseñas debe tener límite de longitud y control de formato antes de guardarlo.',
     tipo: 'presente',
-    archivos: ['src/routes/comentarios.routes.ts', 'src/services/comentarios.service.ts'],
+    archivos: ['src/graphql/validaciones/resenas.ts', 'src/services/comentarios.service.ts'],
     patron: /longitud|maxlength|\.length|trim\s*\(|sanitiz|escap/i,
     critico: false,
   },
@@ -220,12 +221,12 @@ const CONTROLES: Control[] = [
   {
     id: 'CSRF-01',
     categoria: 'CSRF',
-    titulo: 'Existe un token anti-CSRF',
-    detalle:
-      'Generar un token aleatorio por sesión, incluirlo en los formularios y validarlo en el servidor (cabecera X-CSRF-Token o campo _csrf).',
+    titulo: 'GraphQL activa CSRF y el upload valida su token',
+    detalle: 'GraphQL activa CSRF y el upload valida su token. Revisar la frontera efectiva y sus pruebas de regresión.',
     tipo: 'presente',
-    archivos: ['src'],
-    patron: /csrf/i,
+    archivos: ['src/app.ts'],
+    patron: /csrfPrevention:\s*true/,
+    requisitos: [{ archivo: 'src/routes/admin.routes.ts', patron: /router\.post\([\s\S]*verificarCsrf/ }, { archivo: 'src/middleware/csrf.ts', patron: /tokensIguales\(token, firmar/ }],
     critico: true,
   },
   {
@@ -241,22 +242,23 @@ const CONTROLES: Control[] = [
   {
     id: 'CSRF-03',
     categoria: 'CSRF',
-    titulo: 'Se verifica el origen de las peticiones que cambian estado',
-    detalle:
-      'Comprobar la cabecera Origin o Referer de las peticiones POST/PUT/PATCH/DELETE.',
+    titulo: 'GraphQL y el upload comprueban el origen',
+    detalle: 'GraphQL y el upload comprueban el origen. Revisar la frontera efectiva y sus pruebas de regresión.',
     tipo: 'presente',
-    archivos: ['src'],
-    patron: /['"]origin['"]|headers\.origin|referer/i,
+    archivos: ['src/graphql/http.ts'],
+    patron: /if \(!esMismoOrigen\(req\)\)/,
+    requisitos: [{ archivo: 'src/middleware/csrf.ts', patron: /if \(!origenPermitido\(req\)\)/ }],
     critico: false,
   },
   {
     id: 'CSRF-04',
     categoria: 'CSRF',
-    titulo: 'Las operaciones que cambian estado no se hacen con GET',
-    detalle: 'Usar POST / PUT / PATCH / DELETE para crear, modificar y borrar.',
+    titulo: 'GraphQL y la carga de imágenes usan POST',
+    detalle: 'GraphQL y la carga de imágenes usan POST. Revisar la frontera efectiva y sus pruebas de regresión.',
     tipo: 'presente',
-    archivos: ['src/routes'],
-    patron: /router\.(post|put|patch|delete)\(/,
+    archivos: ['src/graphql/http.ts'],
+    patron: /req\.method !== 'POST'/,
+    requisitos: [{ archivo: 'src/routes/admin.routes.ts', patron: /router\.post\(\s*'\/imagenes'/ }],
     critico: true,
   },
 
@@ -266,12 +268,11 @@ const CONTROLES: Control[] = [
   {
     id: 'VAL-01',
     categoria: 'Validación de entrada',
-    titulo: 'Los ids de las rutas se validan como enteros',
-    detalle:
-      'Convertir y validar los parámetros de ruta (Number / parseInt + Number.isInteger) antes de usarlos.',
+    titulo: 'Se validan los identificadores GraphQL',
+    detalle: 'Se validan los identificadores GraphQL. Revisar la frontera efectiva y sus pruebas de regresión.',
     tipo: 'presente',
-    archivos: ['src/routes', 'src/validacion.ts'],
-    patron: /Number\.isInteger|parseInt|Number\s*\(/,
+    archivos: ['src/graphql/validaciones/id.ts'],
+    patron: /z\.|Number\.isInteger/,
     critico: true,
   },
   {
@@ -366,12 +367,12 @@ const CONTROLES: Control[] = [
   {
     id: 'AUTH-04',
     categoria: 'Autenticación y sesiones',
-    titulo: 'Hay protección contra fuerza bruta',
-    detalle:
-      'Aplicar rate limiting con express-rate-limit (ya instalado) sobre el endpoint de login, con límite por IP y por cuenta.',
+    titulo: 'El login aplica el presupuesto por intento',
+    detalle: 'El login aplica el presupuesto por intento. Revisar la frontera efectiva y sus pruebas de regresión.',
     tipo: 'presente',
-    archivos: ['src'],
-    patron: /express-rate-limit|rateLimit|rate_limit/i,
+    archivos: ['src/graphql/resolvers/Mutation.ts'],
+    patron: /await ejecutarIntentoLoginGraphQL(?:<[^>]*>)?\(/,
+    requisitos: [{ archivo: 'src/graphql/seguridad.ts', patron: /rateLimitLogin/ }],
     critico: true,
   },
   {
@@ -439,23 +440,21 @@ const CONTROLES: Control[] = [
   {
     id: 'AUTH-11',
     categoria: 'Autenticación y sesiones',
-    titulo: 'El logout invalida la sesión en el servidor',
-    detalle:
-      'Al cerrar sesión hay que borrar la sesión del almacén del servidor, no sólo la cookie del navegador.',
+    titulo: 'El logout GraphQL invalida la sesión en servidor',
+    detalle: 'El logout GraphQL invalida la sesión en servidor. Revisar la frontera efectiva y sus pruebas de regresión.',
     tipo: 'presente',
-    archivos: ['src/routes/auth.routes.ts'],
-    patron: /destruirSesion\s*\(|borrarSesion\s*\(|eliminarSesion\s*\(|sesiones\.delete\s*\(/,
+    archivos: ['src/graphql/resolvers/Mutation.ts'],
+    patron: /destruirSesion\(/,
     critico: true,
   },
   {
     id: 'AUTH-12',
     categoria: 'Autenticación y sesiones',
-    titulo: 'Los mensajes de login son genéricos',
-    detalle:
-      'No distinguir entre "usuario inexistente" y "contraseña incorrecta": responder siempre lo mismo.',
-    tipo: 'ausente',
-    archivos: ['src/routes/auth.routes.ts'],
-    patron: /no existe en el sistema|La contraseña es incorrecta|contraseña incorrecta/i,
+    titulo: 'Los fallos de login usan un mensaje indistinguible',
+    detalle: 'Los fallos de login usan un mensaje indistinguible. Revisar la frontera efectiva y sus pruebas de regresión.',
+    tipo: 'presente',
+    archivos: ['src/graphql/resolvers/Mutation.ts'],
+    patron: /Usuario o contraseña incorrectos\./,
     critico: true,
   },
   {
@@ -472,23 +471,22 @@ const CONTROLES: Control[] = [
   {
     id: 'AUTH-14',
     categoria: 'Autenticación y sesiones',
-    titulo: 'Las rutas de administración exigen el rol admin',
-    detalle:
-      'Aplicar requiereRol("admin") a las rutas de administración: si no, cualquiera autenticado (incluso con rol "cliente") entra al panel.',
+    titulo: 'Operaciones administrativas y carga de imágenes exigen ADMIN',
+    detalle: 'Operaciones administrativas y carga de imágenes exigen ADMIN. Revisar la frontera efectiva y sus pruebas de regresión.',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
-    patron: /requiereRol\s*\(/,
+    archivos: ['src/graphql/resolvers/AdministracionConsultas.ts'],
+    patron: /exigirRol\(contexto, 'admin'\)/,
+    requisitos: [{ archivo: 'src/graphql/resolvers/AdministracionMutaciones.ts', patron: /exigirRol\(contexto, 'admin'\)/ }, { archivo: 'src/routes/admin.routes.ts', patron: /requiereRol\('admin'\)/ }],
     critico: true,
   },
   {
     id: 'AUTH-15',
     categoria: 'Autenticación y sesiones',
-    titulo: 'El rol de un usuario no se acepta sin verificar',
-    detalle:
-      'La actualización de usuarios debe comprobar el rol de quien la pide antes de cambiar el campo "rol" (escalada de privilegios).',
+    titulo: 'El cambio de rol prohíbe editar el rol propio',
+    detalle: 'El cambio de rol prohíbe editar el rol propio. Revisar la frontera efectiva y sus pruebas de regresión.',
     tipo: 'presente',
-    archivos: ['src/routes/admin.routes.ts'],
-    patron: /req\.usuario\.rol\s*===|req\.usuario\.rol\s*!==|ROLES_ADMIN|ADMIN_ROLES/i,
+    archivos: ['src/graphql/resolvers/AdministracionMutaciones.ts'],
+    patron: /propio rol/,
     critico: false,
   },
 
@@ -555,22 +553,22 @@ const CONTROLES: Control[] = [
   {
     id: 'CFG-03',
     categoria: 'Configuración',
-    titulo: 'El endpoint de diagnóstico está protegido',
-    detalle:
-      '/api/_diagnostico no puede quedar abierto a cualquiera: debe exigir sesión (y rol admin) o eliminarse.',
-    tipo: 'presente',
-    archivos: ['src/routes/debug.routes.ts'],
-    patron: /requiereSesion|requiereRol/,
+    titulo: 'La superficie no monta diagnóstico',
+    detalle: 'La superficie no monta diagnóstico. Revisar la frontera efectiva y sus pruebas de regresión.',
+    tipo: 'ausente',
+    archivos: ['src/app.ts', 'src/graphql/schema.graphql'],
+    patron: /\/api\/_diagnostico|\bdiagnostico\s*[:(]/,
     critico: true,
   },
   {
     id: 'CFG-04',
     categoria: 'Configuración',
-    titulo: 'El diagnóstico no filtra variables de entorno',
-    detalle: 'No devolver process.env completo ni credenciales en la respuesta.',
+    titulo: 'El formateador no publica secretos internos',
+    detalle: 'El formateador no publica secretos internos. Revisar la frontera efectiva y sus pruebas de regresión.',
     tipo: 'ausente',
-    archivos: ['src/routes/debug.routes.ts'],
-    patron: /process\.env/,
+    archivos: ['src/graphql/seguridad.ts'],
+    patron: /process\.env|original\.stack|error\.stack/,
+    requisitos: [{ archivo: 'src/graphql/seguridad.ts', patron: /message: 'Ocurrió un error interno\.'/ }],
     critico: true,
   },
   {
@@ -588,6 +586,12 @@ const CONTROLES: Control[] = [
 /* ============================== evaluación ============================== */
 
 function evaluar(control: Control): Resultado {
+  for (const { archivo, patron } of control.requisitos ?? []) {
+    const fuente = path.join(RAIZ, archivo);
+    if (!fs.existsSync(fuente) || !buscarEnArchivo(fuente, patron)) {
+      return { ok: false, resumen: `control no encontrado en ${archivo}`, ejemplos: [] };
+    }
+  }
   const archivos = control.archivos.flatMap(listarArchivos);
   const hallazgos: Hallazgo[] = [];
 
