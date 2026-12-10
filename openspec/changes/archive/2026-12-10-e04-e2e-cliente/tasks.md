@@ -22,11 +22,18 @@
 
 ## 2. GREEN y revisión de cobertura
 
-- [ ] 2.1 Confirmar que las pruebas usan el navegador y la API reales, con preparación y limpieza compartidas. Mantener las expectativas registradas en la ejecución inicial. Si la base ya cumple, no se requiere una corrección productiva. Si existe un fallo funcional que exige cambiar un contrato o la implementación propietaria, registrar el bloqueo para revisión de ese cambio.
-- [ ] 2.2 Revisar que la corrida pruebe el contrato público de F05 con el ID del comprobante y que los casos de rechazo y sesión observan respuestas y estados efectivos. Verificar la cobertura de E04-CA-04 y que las expectativas de E05 permanezcan intactas.
+- [x] 2.1 Confirmar que las pruebas usan el navegador y la API reales, con preparación y limpieza compartidas. Mantener las expectativas registradas en la ejecución inicial. Si la base ya cumple, no se requiere una corrección productiva. Si existe un fallo funcional que exige cambiar un contrato o la implementación propietaria, registrar el bloqueo para revisión de ese cambio.
+- [x] 2.2 Revisar que la corrida pruebe el contrato público de F05 con el ID del comprobante y que los casos de rechazo y sesión observan respuestas y estados efectivos. Verificar la cobertura de E04-CA-04 y que las expectativas de E05 permanezcan intactas.
 
 ## 3. Verificación integrada y archivo
 
-- [ ] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad`, `npm run check:security` y `npm run test:e2e`. Confirmar los casos específicos y los dos recorridos E05, junto con el cierre de recursos propios de E03. Registrar plataforma y resultados reales.
-- [ ] 3.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Comparar las pruebas con el commit de la ejecución inicial y verificar que se conservan la configuración, el setup y las pruebas E05.
-- [ ] 3.3 Tras las verificaciones, archivar E04, preservar su Purpose y los cuatro CA, y conservar la evidencia de ejecución inicial e integrada en el cambio archivado.
+- [x] 3.1 Ejecutar `npm run typecheck`, `npm test`, `npm run test:seguridad`, `npm run check:security` y `npm run test:e2e`. Confirmar los casos específicos y los dos recorridos E05, junto con el cierre de recursos propios de E03. Registrar plataforma y resultados reales.
+- [x] 3.2 Ejecutar `openspec validate --all --strict` y `git diff --check`. Comparar las pruebas con el commit de la ejecución inicial y verificar que se conservan la configuración, el setup y las pruebas E05.
+- [x] 3.3 Tras las verificaciones, archivar E04, preservar su Purpose y los cuatro CA, y conservar la evidencia de ejecución inicial e integrada en el cambio archivado.
+
+### Verificación integrada
+
+- Commit de pruebas y evidencia inicial `682c5f5307f32289d62f5799c649154e0eb12329`. Los casos usaron la API y PostgreSQL reales, sin sustituciones de respuesta. Se verificó F05 con el ID visible del comprobante, el rechazo real de F04 y el estado efectivo de sesión con las cookies del navegador. Al pasar en el primer intento, la implementación productiva quedó intacta.
+- `npm run typecheck` aprobado. `npm test` **714/714** en 80 archivos. `npm run test:seguridad` **415/415** en 39 archivos. El banco HTTP verificó P04 antes de preparar sus datos. `npm run check:security` **37/37** controles críticos, con dos recomendaciones preexistentes.
+- `npm run test:e2e` **6/6** en Chromium/Linux en 12,7 s (E04 3, E05 2, C06 1). CA-04 quedó aprobado en la corrida compartida. El setup terminó y se comprobó que no quedaron directorios descartables de E03 en `/tmp`. Windows conserva su seguimiento en E05.
+- Se comprobaron las pruebas sin cambios respecto del commit inicial, y la configuración, setup, fixtures y casos de E05/C06 sin cambios respecto de la base. OpenSpec estricto **23/23** previo al archivado y `git diff --check` aprobados.
