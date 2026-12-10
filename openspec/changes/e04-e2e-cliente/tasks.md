@@ -2,11 +2,23 @@
 
 ## 1. Pruebas y ejecución inicial
 
-- [ ] 1.1 Registrar el PR de SPEC integrado y el SHA base. Comprobar Node, dependencias del lockfile, Chromium y binarios PostgreSQL 16. Usar la preparación E03 existente y sus puertos propios. Instalar Chromium mediante Playwright solo si falta, conservando las versiones del lockfile. Verificar la identidad de P04 por separado para las suites integradas que lo usan.
-- [ ] 1.2 Implementar E04-CA-01 en `tests/e2e/cliente.spec.ts` usando el fixture compartido. Cubrir filtros activos, respuesta GraphQL, precios, cambio de filtros, selección de Mesa 4 por ID, comprobante, vaciado y verificación de la persistencia con F05.
-- [ ] 1.3 Implementar E04-CA-02 con la línea local obsoleta, una comprobación previa de producto ausente por GraphQL y el rechazo real de F04. Verificar aviso, entrada preservada, controles y ausencia de reenvío al quitar la línea.
-- [ ] 1.4 Implementar E04-CA-03 con la cuenta E03, login, publicación, texto literal, lectura de la reseña y logout. Aplicar el fixture automático de errores en los tres recorridos para E04-CA-04.
-- [ ] 1.5 Ejecutar `npm run test:e2e -- --list` y `npm run test:e2e -- tests/e2e/cliente.spec.ts` sobre la base integrada. Registrar los resultados por CA, con comando, SHA, cantidad de casos y causa de cualquier fallo. Si pasan inicialmente, registrar cobertura de regresión. Distinguir fallos de entorno de incumplimientos funcionales y conservar la evidencia auténtica en el commit de pruebas.
+- [x] 1.1 Registrar el PR de SPEC integrado y el SHA base. Comprobar Node, dependencias del lockfile, Chromium y binarios PostgreSQL 16. Usar la preparación E03 existente y sus puertos propios. Instalar Chromium mediante Playwright solo si falta, conservando las versiones del lockfile. Verificar la identidad de P04 por separado para las suites integradas que lo usan.
+- [x] 1.2 Implementar E04-CA-01 en `tests/e2e/cliente.spec.ts` usando el fixture compartido. Cubrir filtros activos, respuesta GraphQL, precios, cambio de filtros, selección de Mesa 4 por ID, comprobante, vaciado y verificación de la persistencia con F05.
+- [x] 1.3 Implementar E04-CA-02 con la línea local obsoleta, una comprobación previa de producto ausente por GraphQL y el rechazo real de F04. Verificar aviso, entrada preservada, controles y ausencia de reenvío al quitar la línea.
+- [x] 1.4 Implementar E04-CA-03 con la cuenta E03, login, publicación, texto literal, lectura de la reseña y logout. Aplicar el fixture automático de errores en los tres recorridos para E04-CA-04.
+- [x] 1.5 Ejecutar `npm run test:e2e -- --list` y `npm run test:e2e -- tests/e2e/cliente.spec.ts` sobre la base integrada. Registrar los resultados por CA, con comando, SHA, cantidad de casos y causa de cualquier fallo. Si pasan inicialmente, registrar cobertura de regresión. Distinguir fallos de entorno de incumplimientos funcionales y conservar la evidencia auténtica en el commit de pruebas.
+
+### Evidencia de ejecución inicial
+
+- SPEC integrada por PR #78 (`922ce38`). Base `fd1ba88e564140ef8bf60b7a7a95459aa25fa0b4` con C05 (#81) y C06 (#83). Linux, Node 24.14.0, PostgreSQL 16.16, Playwright 1.65.2 y Chromium 1255 instalado. Se usó el entorno descartable de E03, con un trabajador y el fixture de E05 para reset, seed, diagnóstico y cierre. P04 habitual se reservó para las suites integradas.
+- `npm run test:e2e -- --list` descubrió seis casos en tres archivos. `npm run test:e2e -- tests/e2e/cliente.spec.ts` aprobó **3/3 en 10,0 s** en el primer intento. Los tres casos se registran como regresiones, sin cambios productivos.
+
+| Criterio | Resultado inicial |
+| --- | --- |
+| E04-CA-01 | Aprobado (2,9 s). Precios de GraphQL, totales $14.720 y $17.220, ID real de Mesa 4, comprobante, orden y subtotales persistidos por F05, y carrito vacío. |
+| E04-CA-02 | Aprobado (1,6 s). F04 respondió HTTP 200 y `BAD_USER_INPUT`. El sitio conservó la entrada y permitió quitar la línea sin reenviar. |
+| E04-CA-03 | Aprobado (2,4 s). La reseña tuvo autor de sesión y texto literal. Tras el cierre, `yo` devolvió `null` con el contexto del navegador. |
+| E04-CA-04 | Aprobado en los tres casos específicos mediante el fixture automático. La corrida compartida aporta la comprobación adicional de E05 y C06. |
 
 ## 2. GREEN y revisión de cobertura
 
