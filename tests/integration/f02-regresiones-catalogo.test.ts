@@ -55,11 +55,6 @@ test('F02-CA-05 conserva la exclusión de importes superiores al tope por un cen
   expect(superior.productos).toEqual([{ nombre: 'F02 Precio superior' }]);
 });
 
-test('F01-CA-06 conserva en REST las variedades con productos solo inactivos', async () => {
-  const respuesta = await request(aplicacion.app).get('/api/productos/variedades').expect(200);
-
-  expect(respuesta.body).toEqual({ variedades: ['Brasil', 'Colombia', 'Etiopía'] });
-});
 
 test('F02-CA-01 conserva en GraphQL solamente las variedades con productos activos', async () => {
   const data = await consultar('VariedadesActivas', 'query VariedadesActivas { variedades { nombre } }');
@@ -67,15 +62,6 @@ test('F02-CA-01 conserva en GraphQL solamente las variedades con productos activ
   expect(data.variedades).toEqual([{ nombre: 'Brasil' }, { nombre: 'Colombia' }]);
 });
 
-test('F01-CA-06 conserva los comodines de la búsqueda REST del TP4', async () => {
-  const respuesta = await request(aplicacion.app).get('/api/productos').query({ q: 'Texto A_' }).expect(200);
-
-  expect(respuesta.body).toMatchObject({
-    filtros: { q: 'Texto A_' },
-    total: 2,
-    productos: [{ nombre: 'F02 Texto A_' }, { nombre: 'F02 Texto Ax' }],
-  });
-});
 
 test('F02-CA-04 conserva la búsqueda literal de comodines en GraphQL', async () => {
   const data = await consultar('CatalogoLiteral', `

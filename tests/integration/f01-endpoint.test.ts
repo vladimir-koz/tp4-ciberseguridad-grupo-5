@@ -26,11 +26,11 @@ beforeAll(async () => {
 afterAll(async () => { await cerrar?.(); });
 afterEach(() => vi.restoreAllMocks());
 
-test('F01-CA-01 ejecuta POST JSON y proyecta solo usuario con la sesión REST', async () => {
+test('F01-CA-01 ejecuta POST JSON y proyecta solo usuario con la sesión GraphQL', async () => {
   await prepararBase();
   const usuario = 'f01_barista';
   const { res } = await crearUsuarioDePrueba(usuario, 'F01-sesion-fixture');
-  expect(res.status, 'El login REST de la fixture debe funcionar').toBe(200);
+  expect(res.status, 'El login GraphQL de la fixture debe funcionar').toBe(200);
   const cookie = cookieCruda(res).split(';', 1)[0];
   expect(cookie).toMatch(/^sid=.+/);
 

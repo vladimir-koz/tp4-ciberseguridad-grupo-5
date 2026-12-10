@@ -34,7 +34,6 @@ let aplicacion: Awaited<ReturnType<typeof crearAplicacion>>;
 let app: Express;
 let idCuenta: number;
 let idOtra: number;
-let idProducto: number;
 let hash: string;
 let caso = 0;
 
@@ -55,11 +54,6 @@ beforeAll(async () => {
   );
   idCuenta = primera.id;
   idOtra = segunda.id;
-  const { rows: [producto] } = await db.query<{ id: number }>(
-    'INSERT INTO productos (nombre, tipo, precio_base) VALUES ($1, $2, $3) RETURNING id',
-    ['Fixture CSRF F08', 'pasteleria', 2500],
-  );
-  idProducto = producto.id;
   aplicacion = await crearAplicacion();
 });
 
@@ -78,10 +72,6 @@ function graphql(cliente: Cliente, operationName: string, query: string, variabl
 
 function iniciar(cliente: Cliente, variables = datos) {
   return graphql(cliente, 'Acceso', login, variables);
-}
-
-function iniciarRest(cliente: Cliente, username = cuenta, password = clave) {
-  return cliente.post('/api/auth/login').set('Host', host).set('Origin', origen).send({ username, password });
 }
 
 function cookiesSid(res: Response): string[] {
@@ -113,16 +103,8 @@ function afirmarError(res: Response, codigo: string, message: string, path = ['l
   expect(cookiesSid(res).length).toBe(0);
 }
 
-test('F08-CA-01 y F08-CA-10 conservan la identidad de una sesión iniciada por REST', async () => {
-  const cliente = request.agent(app);
-  expect((await iniciarRest(cliente)).status).toBe(200);
-  const respuesta = await graphql(cliente, 'Identidad', consulta);
-  expect(respuesta.status).toBe(200);
-  expect(respuesta.body).toEqual({ data: { yo: DTO(idCuenta, cuenta, 'BARISTA', 'Fixture F08') } });
-  sinSecretos(respuesta, [clave, hash]);
-});
 
-test('F08-CA-01 login, yo y logout comparten la sesión con REST y el cierre es idempotente', async () => {
+test('F08-CA-01 login, yo y logout conservan la identidad y el cierre es idempotente', async () => {
   const cliente = request.agent(app);
   const acceso = await iniciar(cliente);
   expect(acceso.status).toBe(200);
@@ -131,9 +113,6 @@ test('F08-CA-01 login, yo y logout comparten la sesión con REST y el cierre es 
   const identidad = await graphql(cliente, 'Identidad', consulta);
   expect(identidad.body).toEqual({ data: { yo: acceso.body.data.login } });
   for (const respuesta of [acceso, identidad]) sinSecretos(respuesta, [clave, hash, cookie.slice(4)]);
-  expect((await cliente.get('/api/auth/yo')).body).toEqual({
-    usuario: { id: idCuenta, username: cuenta, rol: 'barista', nombre: 'Fixture F08' },
-  });
 
   for (let i = 0; i < 2; i++) {
     const cierre = await graphql(cliente, 'Salida', logout);
@@ -145,7 +124,6 @@ test('F08-CA-01 login, yo y logout comparten la sesión con REST y el cierre es 
   const consultaAnterior = await graphql(replay, 'Identidad', consulta).set('Cookie', cookie);
   expect(consultaAnterior.status).toBe(200);
   expect(consultaAnterior.body).toEqual({ data: { yo: null } });
-  expect((await replay.get('/api/auth/yo').set('Cookie', cookie)).status).toBe(401);
 });
 
 test('F08-CA-01 permite dos cierres consecutivos sin sesión', async () => {
@@ -161,7 +139,7 @@ test('F08-CA-01 permite dos cierres consecutivos sin sesión', async () => {
 
 test.each([false, true])('F08-CA-02 ambos errores de credenciales son indistinguibles con sesión previa=%s', async (conSesion) => {
   const cliente = request.agent(app);
-  if (conSesion) expect((await iniciarRest(cliente)).status).toBe(200);
+  if (conSesion) expect((await iniciar(cliente)).status).toBe(200);
   const cantidad = sesion.sesiones.size;
   const sinUsuario = await iniciar(cliente, { u: 'f08_sin_usuario', p: incorrecta });
   const sinClave = await iniciar(cliente, { u: cuenta, p: incorrecta });
@@ -178,8 +156,8 @@ test.each([false, true])('F08-CA-02 ambos errores de credenciales son indistingu
 test('F08-CA-03 el login regenera el identificador sin invalidar sesiones independientes', async () => {
   const cliente = request.agent(app);
   const independiente = request.agent(app);
-  const previa = sid(await iniciarRest(cliente));
-  expect((await iniciarRest(independiente, otraCuenta)).status).toBe(200);
+  const previa = sid(await iniciar(cliente));
+  expect((await iniciar(independiente, otra)).status).toBe(200);
   const acceso = await iniciar(cliente);
   expect(acceso.status).toBe(200);
   const nueva = sid(acceso);
@@ -187,7 +165,6 @@ test('F08-CA-03 el login regenera el identificador sin invalidar sesiones indepe
   expect(nueva !== previa).toBe(true);
   const replay = request.agent(app);
   expect((await graphql(replay, 'Identidad', consulta).set('Cookie', previa)).body).toEqual({ data: { yo: null } });
-  expect((await replay.get('/api/auth/yo').set('Cookie', previa)).status).toBe(401);
   expect((await graphql(independiente, 'Identidad', consulta)).body).toEqual({
     data: { yo: DTO(idOtra, otraCuenta, 'CLIENTE', null) },
   });
@@ -221,7 +198,7 @@ test.each([
     res.cookie('fixture_f08', 'preservada');
     next();
   }).use(app));
-  const anterior = sid(await iniciarRest(cliente));
+  const anterior = sid(await iniciar(cliente));
   const crearSesion = vi.spyOn(sesion, 'crearSesion');
   const parametros = cierre ? '$u: String!, $otra: String!, $p: String!' : '$otra: String!, $p: String!';
   const resultado = await graphql(cliente, 'Secuencia', `mutation Secuencia(${parametros}) { ${campos} }`, {
@@ -234,7 +211,7 @@ test.each([
     resultado.headers['set-cookie'].some(cookie => cookie.startsWith('fixture_f08=preservada'))).toBe(true);
   const vivos = crearSesion.mock.results.filter(({ type, value }) => type === 'return' && sesion.sesiones.has(value));
   expect(vivos).toHaveLength(cierre ? 0 : 1);
-  expect((await request.agent(app).get('/api/auth/yo').set('Cookie', anterior)).status).toBe(401);
+  expect((await graphql(request.agent(app), 'Identidad', consulta).set('Cookie', anterior)).body).toEqual({ data: { yo: null } });
   const identidad = await graphql(cliente, 'Identidad', consulta);
   expect(identidad.body).toEqual({ data: { yo: cierre ? null : DTO(idOtra, otraCuenta, 'CLIENTE', null) } });
 });
@@ -263,7 +240,7 @@ test('F08-CA-05 conserva los atributos de alta y borrado en desarrollo', async (
   afirmarAtributos(await graphql(cliente, 'Salida', logout), false, true);
 });
 
-test.each(['REST', 'GraphQL'])('F08-CA-06 comparte los cinco fallos entre transportes empezando por %s', async (primero) => {
+test('F08-CA-06 cuenta solo los cinco intentos alcanzados por GraphQL', async () => {
   const cliente = request.agent(app);
   const autenticar = vi.spyOn(usuarios, 'autenticar');
   const adaptar = vi.spyOn(seguridad, 'ejecutarIntentoLoginGraphQL');
@@ -279,27 +256,14 @@ test.each(['REST', 'GraphQL'])('F08-CA-06 comparte los cinco fallos entre transp
     afirmarError(respuesta, 'UNAUTHENTICATED', mensajeCredenciales, ['fallido']);
     expect(autenticar.mock.calls.length).toBe(antes + 1);
   }
-  async function falloRest() {
-    expect((await iniciarRest(cliente, cuenta, incorrecta)).status).toBe(401);
-  }
-
-  if (primero === 'REST') await falloRest();
-  else await falloGraphQL();
+  await falloGraphQL();
   expect((await iniciar(cliente)).status).toBe(200);
-  await falloGraphQL();
-  await falloRest();
-  await falloGraphQL();
-  if (primero === 'REST') await falloGraphQL();
-  else await falloRest();
+  for (let i = 0; i < 4; i++) await falloGraphQL();
   const antes = autenticar.mock.calls.length;
   const intentosGraphQL = adaptar.mock.calls.length;
   const bloqueada = await iniciar(cliente);
   afirmarError(bloqueada, 'TOO_MANY_REQUESTS', mensajeLimite);
   expect(adaptar.mock.calls.length).toBe(intentosGraphQL + 1);
-  const rest = await iniciarRest(cliente, cuenta, incorrecta);
-  expect(rest.status).toBe(429);
-  expect(rest.body).toEqual({ error: mensajeLimite });
-  expect(rest.headers['retry-after']).toMatch(/^\d+$/);
   expect(autenticar.mock.calls.length).toBe(antes);
 });
 
@@ -322,9 +286,10 @@ test('F08-CA-08 separa coerción y Zod, y reserva solo el intento que alcanza el
   const cliente = request.agent(app);
   const autenticar = vi.spyOn(usuarios, 'autenticar');
   const adaptar = vi.spyOn(seguridad, 'ejecutarIntentoLoginGraphQL');
-  expect((await iniciarRest(cliente)).status).toBe(200);
+  expect((await iniciar(cliente)).status).toBe(200);
   const cantidad = sesion.sesiones.size;
   autenticar.mockClear();
+  adaptar.mockClear();
 
   for (const variables of [{ u: cuenta }, { u: 42, p: clave }, { u: cuenta, p: null }]) {
     const coercion = await graphql(cliente, 'Acceso', login, variables);
@@ -344,8 +309,8 @@ test('F08-CA-08 separa coerción y Zod, y reserva solo el intento que alcanza el
   expect(autenticar).not.toHaveBeenCalled();
   expect(sesion.sesiones.size).toBe(cantidad);
   expect((await graphql(cliente, 'Identidad', consulta)).body.data.yo.usuario).toBe(cuenta);
-  for (let i = 0; i < 3; i++) expect((await iniciarRest(cliente, cuenta, incorrecta)).status).toBe(401);
-  expect((await iniciarRest(cliente, cuenta, incorrecta)).status).toBe(429);
+  for (let i = 0; i < 3; i++) afirmarError(await iniciar(cliente, { u: cuenta, p: incorrecta }), 'UNAUTHENTICATED', mensajeCredenciales);
+  afirmarError(await iniciar(cliente, { u: cuenta, p: incorrecta }), 'TOO_MANY_REQUESTS', mensajeLimite);
 });
 
 test('F08-CA-10 el transporte rechaza antes de reservar, autenticar o cambiar la sesión', async () => {
@@ -399,51 +364,29 @@ test('F08-CA-10 un fallo de autenticación publica el error genérico y conserva
   expect(sesion.sesiones.size).toBe(0);
 });
 
-test.each(['GraphQL', 'REST'])('F08-CA-10 renueva el token CSRF REST tras login y logout por %s', async (transporte) => {
-  const cliente = request.agent(app);
-  const marca = 'fixture F08 CSRF';
-  async function pedirToken() {
-    const respuesta = await cliente.get('/api/csrf-token').set('Host', host);
-    expect(respuesta.status).toBe(200);
-    expect(typeof respuesta.body.token).toBe('string');
-    return respuesta.body.token as string;
+test('F08-CA-10 revoca el token de imagen al cerrar y volver a ingresar', async () => {
+  await db.query("UPDATE usuarios SET rol = 'admin' WHERE id = $1", [idCuenta]);
+  try {
+    const cliente = request.agent(app);
+    const emitir = () => graphql(cliente, 'Token', 'mutation Token { csrfTokenImagenes }');
+    const subir = (token: string) => cliente.post('/api/admin/imagenes')
+      .set('Host', host).set('Origin', origen).set('X-CSRF-Token', token)
+      .send({ nombre: 'f08.png', contenidoBase64: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jDQ0AAAAASUVORK5CYII=' });
+    expect((await iniciar(cliente)).body.errors).toBeUndefined();
+    const anterior = (await emitir()).body.data.csrfTokenImagenes;
+    expect(typeof anterior).toBe('string');
+    expect((await graphql(cliente, 'Salida', logout)).body).toEqual({ data: { logout: true } });
+    expect((await subir(anterior)).status).toBe(403);
+    expect((await iniciar(cliente)).body.errors).toBeUndefined();
+    const rechazo = await subir(anterior);
+    expect(rechazo.status).toBe(403);
+    expect(rechazo.body.codigo).toBe('csrf_invalido');
+    const vigente = (await emitir()).body.data.csrfTokenImagenes;
+    expect(vigente).not.toBe(anterior);
+    expect((await subir(vigente)).status).toBe(201);
+  } finally {
+    await db.query("UPDATE usuarios SET rol = 'barista' WHERE id = $1", [idCuenta]);
   }
-  async function contarPedidos() {
-    const { rows: [fila] } = await db.query<{ cantidad: number }>(
-      'SELECT count(*)::int AS cantidad FROM pedidos WHERE cliente = $1', [marca],
-    );
-    return fila.cantidad;
-  }
-  function pedir(token: string) {
-    return cliente.post('/api/pedidos').set('Host', host).set('Origin', origen).set('X-CSRF-Token', token)
-      .send({ mesa: '1', cliente: marca, items: [{ productoId: idProducto, cantidad: 1 }] });
-  }
-  async function comprobarTransicion(anterior: string) {
-    const antes = await contarPedidos();
-    const vieja = await pedir(anterior);
-    expect(vieja.status).toBe(403);
-    expect(vieja.body).toMatchObject({ codigo: 'csrf_invalido' });
-    expect(await contarPedidos()).toBe(antes);
-    const token = await pedirToken();
-    expect(token !== anterior).toBe(true);
-    expect((await pedir(token)).status).toBe(201);
-    expect(await contarPedidos()).toBe(antes + 1);
-  }
-
-  const anonimo = await pedirToken();
-  const acceso = await (transporte === 'GraphQL' ? iniciar(cliente) : iniciarRest(cliente));
-  expect(acceso.status).toBe(200);
-  expect(/^sid=[a-f0-9]{64}$/.test(sid(acceso))).toBe(true);
-  await comprobarTransicion(anonimo);
-
-  const autenticado = await pedirToken();
-  const cierre = await (transporte === 'GraphQL'
-    ? graphql(cliente, 'Salida', logout)
-    : cliente.post('/api/auth/logout').set('Host', host).set('Origin', origen).set('X-CSRF-Token', autenticado));
-  expect(cierre.status).toBe(200);
-  if (transporte === 'GraphQL') expect(cierre.body).toEqual({ data: { logout: true } });
-  expect(sid(cierre)).toBe('sid=');
-  await comprobarTransicion(autenticado);
 });
 
 test('F08-CA-05 alta y borrado de cookie Secure en producción', async () => {

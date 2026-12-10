@@ -344,12 +344,11 @@ test.each(['resetear', 'sembrar'] as const)('E03-CA-05 %s revierte escrituras y 
   await restaurar();
 });
 
-test('E03-CA-06 un commit de reset invalida las cookies en REST y GraphQL y el seed permite volver a entrar', async () => {
+test('E03-CA-06 un commit de reset invalida las cookies por GraphQL y el seed permite volver a entrar', async () => {
   await insertarUsuario();
   const sid = await login();
   comprobarExito(await ejecutar('resetear'), 'resetear');
   expect((await graphql(consultaIdentidad, {}, { cookie: sid })).cuerpo).toEqual({ data: { yo: null } });
-  expect((await fetch(`${url}/api/auth/yo`, { headers: { Cookie: sid } })).status).toBe(401);
   comprobarExito(await ejecutar('sembrar'), 'sembrar');
   const nuevo = await login();
   expect(nuevo).not.toBe(sid);
@@ -367,7 +366,6 @@ test('E03-CA-06 un seed confirmado invalida las sesiones que quedaron antes de r
   });
   comprobarExito(await ejecutar('sembrar'), 'sembrar');
   expect((await graphql(consultaIdentidad, {}, { cookie: sid })).cuerpo).toEqual({ data: { yo: null } });
-  expect((await fetch(`${url}/api/auth/yo`, { headers: { Cookie: sid } })).status).toBe(401);
 });
 
 test('E03-CA-06 tras el rollback del reset, el SID anterior sigue siendo válido', async () => {
@@ -378,7 +376,6 @@ test('E03-CA-06 tras el rollback del reset, el SID anterior sigue siendo válido
     expect((await graphql(consultaIdentidad, {}, { cookie: sid })).cuerpo).toEqual({
       data: { yo: { usuario: clienteFixture.u, rol: clienteFixture.rol } },
     });
-    expect((await fetch(`${url}/api/auth/yo`, { headers: { Cookie: sid } })).status).toBe(200);
     comprobarError(rechazo, 'resetear', 'INTERNAL_SERVER_ERROR', mensajeInterno);
   });
 });

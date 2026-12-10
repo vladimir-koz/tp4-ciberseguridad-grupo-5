@@ -23,13 +23,22 @@
 
 ## 2. GREEN
 
-- [ ] 2.1 C08-CA-01. Retirar los mounts enumerados, el alias de imágenes y la emisión REST del token. Conservar salud, GraphQL y estáticos. Mantener el upload exclusivamente en su ruta definitiva con parser y guardas propios. Comprobar contratos, efectos y precedencia de rechazo.
-- [ ] 2.2 C08-CA-02. Sustituir llamadas REST en fixtures y pruebas integradas por operaciones GraphQL equivalentes. Tras verificar cada reemplazo, retirar casos de convivencia, helpers obsoletos y archivos de pruebas duplicados. Registrar toda sustitución por aserción. Preservar escenarios existentes de sesión, autorización, CSP, E03, F10 y S25–S32.
-- [ ] 2.3 C08-CA-02. Redirigir el checker a fuentes efectivas, conservando los 37 controles críticos y las dos recomendaciones. Eliminar código sin consumidores solo después de revisar referencias y probar que no afecta servicios ni validaciones reutilizadas.
-- [ ] 2.4 Completar ambas pruebas focalizadas sin modificar expectativas RED para obtener un resultado favorable. Cualquier contradicción contractual requiere revisión de la SPEC antes de cambiar los tests.
+- [x] 2.1 C08-CA-01. Retirar los mounts enumerados, el alias de imágenes y la emisión REST del token. Conservar salud, GraphQL y estáticos. Mantener el upload exclusivamente en su ruta definitiva con parser y guardas propios. Comprobar contratos, efectos y precedencia de rechazo.
+- [x] 2.2 C08-CA-02. Sustituir llamadas REST en fixtures y pruebas integradas por operaciones GraphQL equivalentes. Tras verificar cada reemplazo, retirar casos de convivencia, helpers obsoletos y archivos de pruebas duplicados. Registrar toda sustitución por aserción. Preservar escenarios existentes de sesión, autorización, CSP, E03, F10 y S25–S32.
+- [x] 2.3 C08-CA-02. Redirigir el checker a fuentes efectivas, conservando los 37 controles críticos y las dos recomendaciones. Eliminar código sin consumidores solo después de revisar referencias y probar que no afecta servicios ni validaciones reutilizadas.
+- [x] 2.4 Completar ambas pruebas focalizadas sin modificar expectativas RED para obtener un resultado favorable. Cualquier contradicción contractual requiere revisión de la SPEC antes de cambiar los tests.
 
 ## 3. Verificación integrada
 
-- [ ] 3.1 Ejecutar pruebas focalizadas, `npm run typecheck`, `npm test`, `npm run test:seguridad`, `npm run check:security`, `npm run test:e2e`, `openspec validate --all --strict` y `git diff --check`. Verificar descubrimiento, resultados, limpieza y fallos de checker sobre fixtures negativos. Comprobar el healthcheck Docker en el proyecto aislado previsto cuando el entorno esté disponible, sin intervenir servicios existentes.
-- [ ] 3.2 Comprobar el alcance final de puertos y rutas, la igualdad del SDL y Codegen, la lista de operaciones activas, las expectativas RED intactas y la cobertura de los 57 casos originales y fallas 1–32. Anotar comandos, conteos reales, pendientes y resultados por criterio.
+- [x] 3.1 Ejecutar pruebas focalizadas, `npm run typecheck`, `npm test`, `npm run test:seguridad`, `npm run check:security`, `npm run test:e2e`, `openspec validate --all --strict` y `git diff --check`. Verificar descubrimiento, resultados, limpieza y fallos de checker sobre fixtures negativos. Comprobar el healthcheck Docker en el proyecto aislado previsto cuando el entorno esté disponible, sin intervenir servicios existentes.
+- [x] 3.2 Comprobar el alcance final de puertos y rutas, la igualdad del SDL y Codegen, la lista de operaciones activas, las expectativas RED intactas y la cobertura de los 57 casos originales y fallas 1–32. Anotar comandos, conteos reales, pendientes y resultados por criterio.
 - [ ] 3.3 Tras revisión de GREEN, archivar con evidencia y actualizar los propósitos transitorios de las especificaciones consolidadas. Dejar D03, D04, D05 y E06 en su flujo previsto.
+
+### Evidencia GREEN
+
+- Base RED `290b8eea40b09fc3d1edc4416f96c52469ef5626`, SPEC PR #85. Los tres archivos nuevos del RED son idénticos al commit aprobado. SDL común, SDL de test, Codegen y dependencias permanecen idénticos.
+- **C08-CA-01 30/30.** Los 28 métodos/rutas retirados devuelven 404 sin cambios de cookies, filas o archivos, incluso con credenciales válidas en las fixtures. Salud, estáticos, GraphQL e imágenes mantienen sus contratos. El límite JSON y los guardas de upload se aplican dentro de su ruta.
+- **C08-CA-02 17/17.** Diez recorridos de equivalencia HTTP y siete casos del checker. La [matriz definitiva](evidencia-equivalencia.md) registra el destino de los 57 casos, los traslados de fixtures y retiro de pruebas de convivencia. Se mantienen las 32 defensas y las dos recomendaciones preexistentes. El checker usa fuentes de la superficie efectiva y detecta los casos negativos de RED.
+- `npm test -- --reporter=dot c08` **47/47**. `npm run typecheck` aprobado. `npm test -- --reporter=dot` **706/706** en 79 archivos. `npm run test:seguridad -- --reporter=dot` **448/448** en 45 archivos. El recuento cambia por la consolidación de equivalentes y el descubrimiento de familias GraphQL en seguridad. `npm run check:security` **37/37**.
+- `npm run test:e2e` **6/6** Chromium/Linux. `npm run test:smoke:docker` **1/1** en Docker 29.6.1, con nombre de proyecto y puerto efímeros de loopback. El banco eliminó los contenedores, volumen y red propios tras el smoke. Las suites de integración usaron P04 dedicado y el navegador el entorno descartable E03.
+- OpenSpec estricto **24/24** y `git diff --check` aprobados. El cambio sigue activo, pendiente de archivado después de la revisión.

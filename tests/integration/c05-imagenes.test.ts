@@ -5,12 +5,11 @@ import { crearAplicacion } from '../../src/app';
 import config from '../../src/config';
 import { sesiones } from '../../src/middleware/sesion';
 import {
-  claveF09, clienteF09, cuentaF09, erroresF09, graphqlF09, hostF09, loginGraphQLF09, origenF09, tokenRestF09,
+  claveF09, clienteF09, cuentaF09, erroresF09, graphqlF09, hostF09, loginGraphQLF09, origenF09, csrfFixtureF09,
   type ClienteF09,
 } from '../fixtures/f09-http';
 
 const ruta = '/api/admin/imagenes';
-const rutaLegada = '/api/admin/subir-archivo';
 const admin = 'c05_imagen_admin';
 const cliente = 'c05_imagen_cliente';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+X1sAAAAASUVORK5CYII=', 'base64');
@@ -74,14 +73,6 @@ describe('C05-CA-02 ruta definitiva de imágenes', () => {
     expect(publicada.body).toEqual(png);
   });
 
-  test('mantiene el alias anterior protegido para los consumidores transitorios', async () => {
-    const agente = await autenticar();
-    const antes = await archivos();
-    const res = await subir(agente, await tokenDeImagen(agente), carga, rutaLegada);
-    expect(res.status).toBe(201);
-    expect(res.body).toMatchObject({ tipo: 'image/png', bytes: png.length });
-    expect(await archivos()).toHaveLength(antes.length + 1);
-  });
 
   test('GET de la ruta no ejecuta la subida', async () => {
     const agente = await autenticar();
@@ -107,9 +98,11 @@ describe('C05-CA-02 ruta definitiva de imágenes', () => {
       const agente = usuario ? await autenticar(usuario) : clienteF09(aplicacion.app);
       const res = await graphqlF09(agente, 'mutation PruebaF09 { csrfTokenImagenes }');
       erroresF09(res, usuario ? 'FORBIDDEN' : 'UNAUTHENTICATED');
-      const token = await tokenRestF09(agente);
+      const acceso = usuario ? await graphqlF09(agente, loginGraphQLF09, { usuario, contrasena: claveF09 }) : undefined;
+      const sid = acceso?.headers['set-cookie']?.[0]?.split(';', 1)[0]?.slice(4);
+      const par = csrfFixtureF09(sid);
       const antes = await archivos();
-      expect((await subir(agente, token)).status).toBe(status);
+      expect((await subir(agente, par.token).set('Cookie', par.cookie)).status).toBe(status);
       expect(await archivos()).toEqual(antes);
     },
   );

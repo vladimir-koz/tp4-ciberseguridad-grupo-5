@@ -1,30 +1,4 @@
-/**
- * Protección anti-CSRF (OWASP A01:2021) — VUL-09 de VULNERABILIDADES.md.
- *
- * El navegador manda las cookies del sitio en cualquier petición, aunque la
- * dispare otra página. Por eso la cookie de sesión sola no alcanza para
- * autorizar una operación que cambia estado: además se exige un TOKEN que
- * una página ajena no puede conocer.
- *
- * Diseño (token firmado, ligado a la sesión):
- *  - GET /api/csrf-token entrega el token. Si el navegador todavía no tiene
- *    la cookie `csrf`, se le asigna una semilla aleatoria (32 bytes) en una
- *    cookie HttpOnly + SameSite=Strict.
- *  - token = HMAC-SHA256(secreto del servidor, semilla + id de sesión).
- *    Cambia al iniciar o cerrar sesión, y no se puede fabricar sin el secreto.
- *  - Toda petición POST/PUT/PATCH/DELETE a /api debe traer el token en la
- *    cabecera `X-CSRF-Token` (o en el campo `_csrf` del cuerpo; en DELETE
- *    también como `?_csrf=`). El servidor lo recalcula y lo compara en tiempo
- *    constante. Sin token válido → 403.
- *  - Capa adicional: si la petición trae cabecera Origin y no es el propio
- *    sitio, se rechaza. No se usa Referer (la app envía
- *    Referrer-Policy: no-referrer y el navegador puede omitirlo).
- *  - Funciona también sin sesión (pedidos y reseñas son públicos): en ese caso
- *    el token queda ligado sólo a la semilla de la cookie `csrf`.
- *
- * El login queda exento del token: todavía no hay sesión que proteger y lo
- * cubren SameSite, el control de Origin y el límite de intentos.
- */
+/** Token HMAC de imágenes emitido por GraphQL y ligado a la cookie de sesión. */
 
 import crypto from 'crypto';
 import type { CookieOptions, NextFunction, Request, Response } from 'express';
@@ -35,11 +9,6 @@ import { identificadorEfectivo, leerCookies } from './sesion';
 const COOKIE_CSRF = 'csrf';
 const FORMATO_SEMILLA = /^[a-f0-9]{64}$/;
 const semillasPorPeticion = new WeakMap<Request, string>();
-const METODOS_SEGUROS = new Set(['GET', 'HEAD', 'OPTIONS']);
-
-/** Rutas que cambian estado pero no exigen token (ver comentario de arriba). */
-const RUTAS_SIN_TOKEN = new Set(['/api/auth/login']);
-
 const COOKIE_CSRF_OPCIONES: CookieOptions = {
   path: '/',
   httpOnly: true,
@@ -65,7 +34,7 @@ function tokensIguales(recibido: string, esperado: string): boolean {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-/** Toma el token de la cabecera, del cuerpo o (sólo en DELETE) de la query. */
+/** Toma el token de la cabecera o del cuerpo. */
 function tokenRecibido(req: Request): string | null {
   const cabecera = req.get('x-csrf-token');
   if (cabecera) return cabecera;
@@ -73,7 +42,6 @@ function tokenRecibido(req: Request): string | null {
   const cuerpo = req.body as { _csrf?: unknown } | undefined;
   if (cuerpo && typeof cuerpo._csrf === 'string') return cuerpo._csrf;
 
-  if (req.method === 'DELETE' && typeof req.query._csrf === 'string') return req.query._csrf;
 
   return null;
 }
@@ -102,25 +70,10 @@ export function tokenCsrfParaSesion(req: Request, res: Response): string {
   return firmar(semilla, identificadorEfectivo(req) ?? '');
 }
 
-/** GET /api/csrf-token — entrega el token para la sesión actual. */
-export function emitirTokenCsrf(req: Request, res: Response): void {
-  res.json({ token: tokenCsrfParaSesion(req, res) });
-}
-
-/** Middleware: exige un token válido en las peticiones que cambian estado. */
+/** Verifica origen y token de una subida de imagen. */
 export function verificarCsrf(req: Request, res: Response, next: NextFunction): void {
-  if (METODOS_SEGUROS.has(req.method)) {
-    next();
-    return;
-  }
-
   if (!origenPermitido(req)) {
     res.status(403).json(ERROR_ORIGEN);
-    return;
-  }
-
-  if (RUTAS_SIN_TOKEN.has(req.baseUrl + req.path)) {
-    next();
     return;
   }
 

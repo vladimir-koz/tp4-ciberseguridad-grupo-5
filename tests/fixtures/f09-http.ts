@@ -1,3 +1,5 @@
+import { createHmac, randomBytes } from 'node:crypto';
+import config from '../../src/config';
 import bcrypt from 'bcryptjs';
 import type { Express } from 'express';
 import request, { type Response } from 'supertest';
@@ -30,8 +32,7 @@ export function graphqlF09(cliente: ClienteF09, documento: string, variables: Re
 }
 
 export function loginF09(cliente: ClienteF09, username: string, password = claveF09) {
-  return cliente.post('/api/auth/login').set('Host', hostF09).set('Origin', origenF09)
-    .send({ username, password });
+  return graphqlF09(cliente, loginGraphQLF09, { usuario: username, contrasena: password });
 }
 
 export const loginGraphQLF09 = `mutation PruebaF09($usuario: String!, $contrasena: String!) {
@@ -52,9 +53,9 @@ export function cookiesF09(respuesta: Response): string[] {
   return typeof cabecera === 'string' ? [cabecera] : cabecera ?? [];
 }
 
-export async function tokenRestF09(cliente: ClienteF09): Promise<string> {
-  const res = await cliente.get('/api/csrf-token');
-  expect(res.status).toBe(200);
-  expect(res.body.token).toEqual(expect.any(String));
-  return res.body.token;
+/** Par sintético para alcanzar el guard de rol aunque la API no emita token para esa identidad. */
+export function csrfFixtureF09(sid = '') {
+  const semilla = randomBytes(32).toString('hex');
+  const token = createHmac('sha256', config.sessionSecret).update(`${semilla}.${sid}`).digest('hex');
+  return { token, cookie: [sid ? 'sid=' + sid : '', 'csrf=' + semilla].filter(Boolean).join('; ') };
 }

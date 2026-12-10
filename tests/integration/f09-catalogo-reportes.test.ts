@@ -129,18 +129,7 @@ test('F09-CA-06 duplicados e inexistentes informan errores públicos', async () 
   expect((await db.query('SELECT nombre, activo FROM productos')).rows).toEqual([{ nombre: entrada.nombre, activo: true }]);
 });
 
-const rutas = ['facturacion', 'cantidad-vendida', 'mas-vendido', 'ticket-promedio', 'ventas-por-variedad?variedad=Colombia'];
 
-test.each(rutas)('F09-CA-02 protege el reporte REST %s y conserva la lectura ADMIN', async (ruta) => {
-  const url = '/api/reportes/' + ruta;
-  expect.soft((await clienteF09(aplicacion.app).get(url)).status).toBe(401);
-  for (const rol of ['cliente', 'barista', 'mozo']) {
-    const agente = clienteF09(aplicacion.app);
-    expect((await loginF09(agente, 'f09_informes_' + rol)).status).toBe(200);
-    expect.soft((await agente.get(url)).status, rol).toBe(403);
-  }
-  expect((await admin.get(url)).status).toBe(200);
-});
 
 const informes = `query PruebaF09($variedad: String!) {
   facturacion { facturado pedidos } cantidadVendidaPorTipo { tipo unidades }
@@ -148,35 +137,25 @@ const informes = `query PruebaF09($variedad: String!) {
   ventasPorVariedad(variedad: $variedad) { variedad nombre unidades total }
 }`;
 
-test('F09-CA-07 compara cinco reportes con REST y precios históricos, incluidos cancelados y bajas', async () => {
+test('F09-CA-07 preserva cinco reportes TP4 y precios históricos, incluidos cancelados y bajas', async () => {
   const inactivo = await producto('Primero', 'Colombia', 'espresso', false);
   const vigente = await producto('Segundo', 'Colombia', 'filtrado');
   await venta(inactivo, 2, '120.25', '240.50', 'cancelado');
   await venta(vigente, 2, '300.00', '600.00', 'entregado');
 
-  const resultados = await Promise.all(rutas.map(ruta => admin.get('/api/reportes/' + ruta)));
-  expect(resultados.map(res => res.status)).toEqual([200, 200, 200, 200, 200]);
-  const [fact, cantidad, masVendido, ticket, ventas] = resultados.map(res => res.body);
   const datos = await graphqlF09(admin, informes, { variedad: 'Colombia' });
   expect(datos.body.errors).toBeUndefined();
   const reportes = datos.body.data;
   expect(reportes.facturacion).toEqual({ facturado: '840.50', pedidos: '2' });
-  expect(reportes.facturacion).toEqual(fact);
   expect(reportes.cantidadVendidaPorTipo).toEqual([
     { tipo: 'espresso', unidades: '2' }, { tipo: 'filtrado', unidades: '2' },
   ]);
-  expect(Object.fromEntries(reportes.cantidadVendidaPorTipo.map(({ tipo, unidades }: { tipo: string; unidades: string }) =>
-    [tipo, Number(unidades)]))).toEqual(cantidad.cantidadVendida);
-  expect([inactivo, vigente]).toContain(masVendido.producto.id);
-  expect(masVendido.producto.unidades).toBe('2');
   expect(reportes.masVendido).toEqual({ id: String(inactivo), nombre: 'Primero', tipo: 'espresso', unidades: '2' });
-  expect(reportes.ticketPromedio).toEqual(ticket);
   expect(reportes.ticketPromedio.promedio).toMatch(/^420\.250*$/);
   expect(reportes.ventasPorVariedad).toEqual([
     { variedad: 'Colombia', nombre: 'Primero', unidades: '2', total: '240.50' },
     { variedad: 'Colombia', nombre: 'Segundo', unidades: '2', total: '600.00' },
   ]);
-  expect(reportes.ventasPorVariedad).toEqual(expect.arrayContaining(ventas.ventas));
 });
 
 test('F09-CA-07 reportes vacíos tienen cero, nulo o lista vacía según el contrato', async () => {

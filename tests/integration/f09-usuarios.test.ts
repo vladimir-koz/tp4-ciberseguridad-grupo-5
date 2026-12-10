@@ -7,7 +7,7 @@ import { sesiones } from '../../src/middleware/sesion';
 import * as usuarios from '../../src/services/usuarios.service';
 import {
   claveF09, clienteF09, cookiesF09, cuentaF09, erroresF09, graphqlF09, identidadF09, loginF09,
-  loginGraphQLF09, tokenRestF09, type ClienteF09,
+  loginGraphQLF09, type ClienteF09,
 } from '../fixtures/f09-http';
 
 let aplicacion: Awaited<ReturnType<typeof crearAplicacion>>;
@@ -62,7 +62,6 @@ async function fila(id: number) {
 
 async function verificarRevocada(agente: ClienteF09) {
   expect((await graphqlF09(agente, identidadF09)).body).toEqual({ data: { yo: null } });
-  expect((await agente.get('/api/auth/yo')).status).toBe(401);
 }
 
 test('F09-CA-01 la consulta de referencia se acota a 20 y las páginas mantienen el orden', async () => {
@@ -108,9 +107,9 @@ test('F09-CA-03 el cambio confirmado revoca ambas sesiones, conserva otras y un 
   expect((await fila(destino.id)).rol).toBe('barista');
   await verificarRevocada(primera);
   await verificarRevocada(segunda);
-  expect((await independiente.get('/api/auth/yo')).status).toBe(200);
+  expect((await graphqlF09(independiente, identidadF09)).body.data.yo).not.toBeNull();
   const nueva = await iniciar(destino, true);
-  expect((await nueva.get('/api/auth/yo')).body.usuario.rol).toBe('barista');
+  expect((await graphqlF09(nueva, identidadF09)).body.data.yo.rol).toBe('BARISTA');
 });
 
 test('F09-CA-03 repetir el mismo rol conserva las sesiones existentes', async () => {
@@ -118,7 +117,7 @@ test('F09-CA-03 repetir el mismo rol conserva las sesiones existentes', async ()
   const respuesta = await cambiar('CLIENTE');
   expect(respuesta.body.errors).toBeUndefined();
   expect(respuesta.body.data.cambiarRol.rol).toBe('CLIENTE');
-  expect((await activa.get('/api/auth/yo')).body.usuario.rol).toBe('cliente');
+  expect((await graphqlF09(activa, identidadF09)).body.data.yo.rol).toBe('CLIENTE');
 });
 
 test('F09-CA-03 conserva el rol y las sesiones si falla el commit', async () => {
@@ -149,7 +148,7 @@ test('F09-CA-03 conserva el rol y las sesiones si falla el commit', async () => 
     erroresF09(resultado, 'INTERNAL_SERVER_ERROR');
     expect(consulta.mock.calls.some(([sql]) => sql === 'ROLLBACK')).toBe(true);
     expect((await fila(destino.id)).rol).toBe('cliente');
-    expect((await activa.get('/api/auth/yo')).status).toBe(200);
+    expect((await graphqlF09(activa, identidadF09)).body.data.yo).not.toBeNull();
   } finally {
     const liberada = liberar.mock.calls.length > 0;
     reservar.mockRestore();
@@ -166,15 +165,6 @@ test('F09-CA-03 conserva el rol y las sesiones si falla el commit', async () => 
   }
 });
 
-test('F09-CA-03 PUT transitorio conserva la actualización combinada y revoca las sesiones tras el cambio', async () => {
-  const activa = await iniciar(destino, true);
-  const token = await tokenRestF09(admin);
-  const res = await admin.put('/api/admin/usuarios/' + destino.id).set('X-CSRF-Token', token)
-    .send({ rol: 'barista', nombre: 'Nuevo perfil REST' });
-  expect(res.status).toBe(200);
-  expect(await fila(destino.id)).toMatchObject({ nombre: 'Nuevo perfil REST', rol: 'barista', password: destino.password });
-  await verificarRevocada(activa);
-});
 
 function barrera() {
   let liberar!: () => void;
@@ -197,11 +187,10 @@ function demorarAutenticacion(cuenta: Cuenta) {
   return { autenticada: entrar.espera, terminar: terminar.liberar };
 }
 
-test.each(['REST', 'GraphQL'] as const)('F09-CA-03 un login %s que termina después del cambio emite el rol nuevo', async (transporte) => {
+test('F09-CA-03 un login GraphQL que termina después del cambio emite el rol nuevo', async () => {
   const barreras = demorarAutenticacion(destino);
   const aspirante = clienteF09(aplicacion.app);
-  const peticion = (transporte === 'REST' ? loginF09(aspirante, destino.username)
-    : iniciarPorGraphQL(aspirante, destino)).then(res => res);
+  const peticion = iniciarPorGraphQL(aspirante, destino).then(res => res);
   try {
     await Promise.race([barreras.autenticada, peticion.then(() => {
       throw new Error('El login terminó sin alcanzar la barrera de autenticación.');
@@ -211,14 +200,13 @@ test.each(['REST', 'GraphQL'] as const)('F09-CA-03 un login %s que termina despu
     barreras.terminar();
     await peticion;
   }
-  expect((await aspirante.get('/api/auth/yo')).body.usuario.rol).toBe('barista');
+  expect((await graphqlF09(aspirante, identidadF09)).body.data.yo.rol).toBe('BARISTA');
 });
 
-test.each(['REST', 'GraphQL'] as const)('F09-CA-03 un login %s emitido antes del cambio es revocado', async (transporte) => {
+test('F09-CA-03 un login GraphQL emitido antes del cambio es revocado', async () => {
   const barreras = demorarAutenticacion(destino);
   const aspirante = clienteF09(aplicacion.app);
-  const peticion = (transporte === 'REST' ? loginF09(aspirante, destino.username)
-    : iniciarPorGraphQL(aspirante, destino)).then(res => res);
+  const peticion = iniciarPorGraphQL(aspirante, destino).then(res => res);
   try {
     await Promise.race([barreras.autenticada, peticion.then(() => {
       throw new Error('El login terminó sin alcanzar la barrera de autenticación.');
@@ -227,7 +215,7 @@ test.each(['REST', 'GraphQL'] as const)('F09-CA-03 un login %s emitido antes del
     barreras.terminar();
   }
   expect((await peticion).status).toBe(200);
-  expect((await aspirante.get('/api/auth/yo')).body.usuario.rol).toBe('cliente');
+  expect((await graphqlF09(aspirante, identidadF09)).body.data.yo.rol).toBe('CLIENTE');
   expect((await cambiar('BARISTA')).body.errors).toBeUndefined();
   await verificarRevocada(aspirante);
 });
@@ -251,7 +239,7 @@ test.each([
   erroresF09(resultado, code);
   expect(await fila(administrador.id)).toEqual(administrador);
   expect(await fila(destino.id)).toEqual(destino);
-  expect((await activa.get('/api/auth/yo')).status).toBe(200);
+  expect((await graphqlF09(activa, identidadF09)).body.data.yo).not.toBeNull();
 });
 
 test('F09-CA-05 actualiza campos por separado, conserva credenciales y refresca el perfil de la sesión', async () => {
@@ -269,7 +257,7 @@ test('F09-CA-05 actualiza campos por separado, conserva credenciales y refresca 
   expect(await fila(destino.id)).toEqual({ ...destino, nombre: 'Perfil revisado', username: 'f09_editado' });
   expect([...sesiones.keys()]).toEqual(sesionesPrevias);
   expect((await graphqlF09(activa, identidadF09)).body.data.yo.usuario).toBe('f09_editado');
-  expect((await activa.get('/api/auth/yo')).body.usuario.nombre).toBe('Perfil revisado');
+  expect((await graphqlF09(activa, identidadF09)).body.data.yo.nombre).toBe('Perfil revisado');
 });
 
 test.each([
@@ -297,11 +285,13 @@ test('F09-CA-10 cambia solo el hash de la cuenta vigente y conserva la sesión',
   expect(guardada.password).not.toBe(administrador.password);
   expect(await bcrypt.compare(nueva, guardada.password)).toBe(true);
   expect(await fila(destino.id)).toEqual(destino);
-  expect((await admin.get('/api/auth/yo')).status).toBe(200);
+  expect((await graphqlF09(admin, identidadF09)).body.data.yo).not.toBeNull();
   const anterior = await iniciarPorGraphQL(clienteF09(aplicacion.app), administrador);
   erroresF09(anterior, 'UNAUTHENTICATED');
   expect(anterior.body.errors[0].message).toBe('Usuario o contraseña incorrectos.');
-  expect((await loginF09(clienteF09(aplicacion.app), administrador.username, nueva)).status).toBe(200);
+  const nuevo = await loginF09(clienteF09(aplicacion.app), administrador.username, nueva);
+  expect(nuevo.body.errors).toBeUndefined();
+  expect(cookiesF09(nuevo).some(cookie => cookie.startsWith('sid='))).toBe(true);
   expect([nueva, guardada.password, administrador.password].every(valor => !res.text.includes(valor))).toBe(true);
 });
 
@@ -309,7 +299,7 @@ test.each(['', '   ', 'é'.repeat(37), 'clave\u0000resto', 'clave\ud800'])('F09-
   const res = await graphqlF09(admin, contrasenaPropia, { nueva });
   erroresF09(res, 'BAD_USER_INPUT');
   expect(await fila(administrador.id)).toEqual(administrador);
-  expect((await admin.get('/api/auth/yo')).status).toBe(200);
+  expect((await graphqlF09(admin, identidadF09)).body.data.yo).not.toBeNull();
 });
 
 test('F09-CA-10 verificar la contraseña anterior antes del cambio no permite emitir sesión después', async () => {
@@ -329,5 +319,5 @@ test('F09-CA-10 verificar la contraseña anterior antes del cambio no permite em
   const res = await peticion;
   erroresF09(res, 'UNAUTHENTICATED');
   expect(cookiesF09(res).some(cookie => cookie.startsWith('sid='))).toBe(false);
-  expect((await aspirante.get('/api/auth/yo')).status).toBe(401);
+  expect((await graphqlF09(aspirante, identidadF09)).body.data.yo).toBeNull();
 });

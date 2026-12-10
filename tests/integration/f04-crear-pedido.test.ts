@@ -9,7 +9,6 @@ import { query } from '../../src/db';
 import type { ContextoGraphQL } from '../../src/graphql/contexto';
 import { formatError } from '../../src/graphql/seguridad';
 import * as catalogo from '../../src/services/catalogo.service';
-import { agente, postConToken } from '../helpers';
 
 const host = 'origen.test';
 const mutacion = `mutation CrearPedido($input: NuevoPedidoInput!) {
@@ -222,18 +221,6 @@ test('F04-CA-11 rechaza origen ajeno y batching antes de crear', async () => {
   expect(await filasVenta()).toEqual(antes);
 });
 
-test('F04-CA-08 conserva el alta REST de referencia del TP4 por 13980 pesos', async () => {
-  const pocillo = CATALOGO.find(p => p.nombre === 'Espresso Pocillo Colombia');
-  if (!pocillo) throw new Error('Falta el expreso de referencia REST.');
-  const producto = await catalogo.crear(pocillo);
-  const respuesta = await postConToken(agente(), '/api/pedidos', {
-    mesa: '3', cliente: 'Cliente de prueba',
-    items: [{ productoId: producto.id, cantidad: 2 }, { productoId: muffin.id, cantidad: 1 }],
-  });
-  expect(respuesta.status).toBe(201);
-  expect(respuesta.body).toMatchObject({ mesa: '3', estado: 'abierto', total: '13980.00' });
-  expect(respuesta.body.items).toHaveLength(2);
-});
 
 test('F04-CA-13 distingue la mesa histórica pendiente del retiro confirmado en el resolver de campo', async () => {
   const { Pedido } = await vi.importActual<{ Pedido: Record<string, never> }>('../../src/graphql/resolvers/Pedido');
