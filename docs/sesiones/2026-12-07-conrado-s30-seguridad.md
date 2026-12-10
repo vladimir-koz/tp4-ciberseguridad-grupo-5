@@ -511,17 +511,17 @@ Resultado:
 ```text
 100: - **WHEN** (Cuando) se ejecutan las comprobaciones previas sobre la base de prueba.
 101: - **THEN** (Entonces) el relevamiento identifica cada categoría sin divulgar contacto ni texto crudo. Conserva los valores originales y las fechas ausentes, impide aplicar el `NOT NULL` y deja documentado qué datos bloquean la compatibilidad de F05/F06. El subtotal se inspecciona desde el precio unitario original por cantidad y el total desde la cabecera.
-102: 
+102:
 103: ### Requirement: Proyección compartida de pedidos e ítems
-104: 
+104:
 105: Los campos compartidos SHALL exponer los cinco estados del TP4 con su enum, los ítems en orden de ID y los importes de venta históricos representables en el SDL. La salida pública SHALL omitir el contacto. Los productos de ítems existentes SHALL conservar su referencia aunque se den de baja del catálogo público.
-106: 
+106:
 107: #### Scenario: F04-CA-13 — Resolución compartida sin consultar una raíz de lectura
-108: 
+108:
 109: - **GIVEN** (Dado) cabeceras e ítems representables, los cinco estados conocidos, un producto dado de baja con una referencia histórica, y un histórico con texto de mesa sin normalizar.
 110: - **WHEN** (Cuando) se ejercitan los adaptadores y resolvers de campo de `Pedido` e `ItemPedido` mediante sus interfaces compartidas.
 111: - **THEN** (Entonces) los estados se traducen desde y hacia sus valores persistidos, el detalle disponible conserva el orden de ID y el precio de venta, la referencia al producto sigue resolviendo y el contacto no forma parte de la salida. Una mesa histórica pendiente produce un error interno controlado si se solicita el campo, sin presentarla como un retiro.
-112: 
+112:
 9:### Requirement: Alta pública con estado inicial pendiente
 19:### Requirement: Mesa opcional en el alta
 29:### Requirement: Validación de ítems y referencias de alta
