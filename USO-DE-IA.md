@@ -1,6 +1,6 @@
 # Uso de IA
 
-Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (10/12/2026): commits, PR y los `tasks.md` archivados de OpenSpec. No se copió ninguna conversación. Cuando un dato solo vive en una sesión que no tenemos, figura como **PENDIENTE** con su responsable.
+Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (10/12/2026): commits, PR y los `tasks.md` archivados de OpenSpec. No se copió ninguna conversación. Cuando un dato solo vive en una sesión que no tenemos, figura como **PENDIENTE** con su responsable. Los episodios 6 a 12 los agregó Conrado a partir de sus commits y de la transcripción de su sesión de Claude Code, exportada en parte en [`docs/sesiones/`](docs/sesiones/README.md).
 
 | # | Tarea | Agente | Falla 25–32 | Defecto en una frase |
 |---|---|---|---|---|
@@ -9,6 +9,13 @@ Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (
 | 3 | S26 alias y límite | Codex (Vladimir) | 26 | Expectativa de cookie errónea y falso positivo del verificador |
 | 4 | S31 errores seguros | Codex (Vladimir) | 31 | Columna mal indicada en una prueba nueva |
 | 5 | S32 tamaño de petición | Codex (Vladimir) | 32 | Prueba de diagnóstico mal construida para el cuerpo gzip |
+| 6 | S28 costo y paginación | Claude Code (Conrado) | 28 | El límite de costo respondía 500 en lugar de 400 en los tests |
+| 7 | S30 autorización por campo | Claude Code (Conrado) | 30 | La spec suponía que las lecturas ya traían el contacto del cliente |
+| 8 | F10 DataLoader | Claude Code (Conrado) | Relacionada con 30 | Los `import()` dinámicos rompían la regresión de S30 en los tests |
+| 9 | F10 DataLoader | Claude Code (Conrado) | No | SQL con una constante interpolada que el verificador no detectaba |
+| 10 | F06 cola de pedidos | Claude Code (Conrado) | No | Expectativa de nulabilidad mal derivada del diseño |
+| 11 | F05 seguimiento | Claude Code (Conrado) | No | Barra invertida perdida en la validación del ID |
+| 12 | E05 E2E de la barista | Claude Code (Conrado) | No | La spec suponía un contrato de E03 que no era el real |
 
 ## Episodio 1: F02, catálogo y filtros
 
@@ -83,13 +90,107 @@ Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (
 - **Referencias:** PR #40, RED `d6ee2df`, GREEN `291d7e6`. Evidencia en `openspec/changes/archive/2026-12-07-s32-limite-tamano-peticion/tasks.md`.
 - **Sesión:** **PENDIENTE** (Vladimir).
 
+## Episodio 6: S28, costo y paginación (falla 28)
+
+- **Fecha:** 06/12/2026.
+- **Integrante y agente:** Conrado con Claude Code (`claude-opus-5-5`). Los commits de Conrado no llevan tráiler de coautoría; la atribución queda en esta bitácora y en `docs/sesiones/`.
+- **Pedido original:** implementar en verde S28, con el rechazo por HTTP 400 antes de ejecutar resolvers.
+- **Respuesta generada:** un plugin de Apollo (`pluginLimiteDeCosto`) que en `didResolveOperation` lanza un `GraphQLError` con `TOO_MANY_REQUESTS` o `BAD_USER_INPUT` y `extensions.http.status: 400`.
+- **Defecto detectado:** tres tests de integración recibían HTTP 500 con `INTERNAL_SERVER_ERROR`. Dentro de Vitest se cargaban dos copias de `graphql`: el código propio usaba la versión ESM y Apollo la CommonJS. Con dos clases `GraphQLError` distintas, Apollo trataba el error del plugin como interno. En producción (`node --import tsx`) hay una sola copia.
+- **Cómo se detectó:** los tests de S28 con Supertest en la corrida verde.
+- **Corrección:** un alias en `vitest.config.mts` (`resolverComoEnProduccion`) que resuelve `graphql` a la misma copia que en producción, en todos los proyectos de Vitest. No se modificaron los tests.
+- **Resultado:** los casos de S28 aprobados con HTTP 400.
+- **Referencias:** PR #29 y #30, RED `900de08`, GREEN `2d91879`.
+- **Sesión:** transcripción de Claude Code de Conrado (tramo no exportado).
+
+## Episodio 7: S30, autorización por campo (falla 30)
+
+- **Fecha:** 07/12/2026 (spec) a 08/12/2026 (RED y GREEN).
+- **Integrante y agente:** Conrado con Claude Code.
+- **Pedido original:** «Prepara la spec de s30» y luego su implementación: `Pedido.cliente` y `Mesa.pedidos` solo para ADMIN, BARISTA y MOZO.
+- **Respuesta generada:** una spec cuyo diseño daba por hecho que las lecturas de pedidos ya seleccionaban la columna `cliente`.
+- **Defectos detectados:**
+  1. Ninguna lectura la seleccionaba (`obtener` de F05, `listarParaPersonal` y `cambiarEstadoAtomico` de F06 y el `RETURNING` de `crearPedido` de F04): el campo habría sido siempre `null`, también para el personal.
+  2. El test F04-CA-13 afirmaba que `Pedido` no tenía `cliente`, lo que contradecía S30.
+- **Cómo se detectó:** al escribir los tests en rojo y revisar los servicios contra el diseño, antes de implementar.
+- **Corrección:** primero un commit de spec que agrega `cliente` a las cuatro lecturas (`977d227`). Para F04, un delta MODIFIED de `creacion-pedidos` (`ba225e4`) y un ajuste mínimo del test (`3e1e4ec`), señalado para la revisión de Vladimir. `Pedido.cliente` tiene un resolver explícito con `soloPersonal`, porque el resolver por defecto entregaría el contacto a cualquiera.
+- **Resultado:** casos de S30 aprobados; el anónimo recibe `null` con `UNAUTHENTICATED` en los campos protegidos.
+- **Referencias:** PR #36 y #60, RED `4cae51d`, GREEN `a82b734`.
+- **Sesión:** [`docs/sesiones/2026-12-07-s30-seguridad.md`](docs/sesiones/2026-12-07-s30-seguridad.md).
+
+## Episodio 8: F10, loaders y la regresión de S30 (relacionada con 30)
+
+- **Fecha:** 08/12/2026.
+- **Integrante y agente:** Conrado con Claude Code.
+- **Pedido original:** implementar en verde F10 (DataLoader por petición) sin cambiar el comportamiento de S30.
+- **Respuesta generada:** un módulo de loaders que cargaba los servicios con `import()` dinámico.
+- **Defecto detectado:** S30-CA-02 falló: cuando una mesa pedía `pedidos` con argumentos distintos en la misma consulta, esas variantes volvían vacías. `vi.mock` no interceptaba de forma confiable los `import()` dinámicos concurrentes: la primera variante llegaba a la simulación y las demás cargaban el servicio real, que leía la base de test vacía.
+- **Cómo se detectó:** la regresión de S30 en la corrida verde. Se verificó por separado que la lógica de lotes y DataLoader daba el resultado correcto.
+- **Corrección:** imports estáticos y dos módulos, `loaders.ts` (puro) y `lecturas.ts` (importa los servicios). El diseño se aclaró en un commit de spec propio (`e2a17c4`). Los tests de S30 no se modificaron.
+- **Resultado:** F10 y S30 aprobados; leer 20 pedidos con detalle pasó de 101 consultas SQL a 4.
+- **Referencias:** PR #61, RED `6bdfa55`, GREEN `88c1652`.
+- **Sesión:** [`docs/sesiones/2026-12-08-f10-implementacion-tdd.md`](docs/sesiones/2026-12-08-f10-implementacion-tdd.md).
+
+## Episodio 9: F10, SQL con una constante interpolada
+
+- **Fecha:** 08/12/2026.
+- **Integrante y agente:** Conrado con Claude Code.
+- **Pedido original:** las lecturas agrupadas de mesas por pedido para F10.
+- **Respuesta generada:** la primera versión de `mesas.service.ts` armaba el SQL con una constante interpolada al principio de la plantilla.
+- **Defecto detectado:** no era inyectable (la constante era fija), pero rompía la regla del proyecto de no interpolar en SQL. Pasaba `check:security` solo porque la regla SQLI-01 busca `${` después de una palabra SQL.
+- **Cómo se detectó:** revisión del diff antes del commit verde.
+- **Corrección:** las consultas se escribieron completas, como literales con parámetros.
+- **Resultado:** `check:security` sin hallazgos y sin interpolación en SQL.
+- **Referencias:** PR #61, GREEN `88c1652`.
+- **Sesión:** [`docs/sesiones/2026-12-08-f10-implementacion-tdd.md`](docs/sesiones/2026-12-08-f10-implementacion-tdd.md).
+
+## Episodio 10: F06, nulabilidad de la lista de pedidos
+
+- **Fecha:** 08/12/2026.
+- **Integrante y agente:** Conrado con Claude Code.
+- **Pedido original:** tests e implementación de F06 (cola de pedidos y transiciones).
+- **Respuesta generada:** un diseño que decía que un error en `pedidos` deja `data.pedidos: null`, y un test con esa expectativa.
+- **Defecto detectado:** `pedidos` es `[Pedido!]!`, no anulable: el error se propaga y deja todo `data` en `null`.
+- **Cómo se detectó:** el test falló en la etapa verde con la implementación correcta.
+- **Corrección:** según AGENTS.md, primero la spec en un commit propio (`4ad815d`) y después la expectativa del test (`1cbccb8`). La implementación no cambió.
+- **Resultado:** casos de F06 aprobados.
+- **Referencias:** PR #59.
+- **Sesión:** transcripción de Claude Code de Conrado (tramo no exportado).
+
+## Episodio 11: F05, validación del ID
+
+- **Fecha:** 08/12/2026.
+- **Integrante y agente:** Conrado con Claude Code.
+- **Pedido original:** implementar en verde el seguimiento público `pedido(id)`.
+- **Respuesta generada:** una validación del ID con expresión regular.
+- **Defecto detectado:** se perdió una barra invertida (`\d` quedó como `d`) y la validación rechazaba IDs válidos.
+- **Cómo se detectó:** fallaron 5 tests de F05.
+- **Corrección:** se corrigió la expresión en el código, sin tocar los tests.
+- **Resultado:** 26/26 tests de F05.
+- **Referencias:** PR #58, GREEN `0484867`.
+- **Sesión:** transcripción de Claude Code de Conrado (tramo no exportado).
+
+## Episodio 12: E05, contrato de E03
+
+- **Fecha:** 08/12/2026.
+- **Integrante y agente:** Conrado con Claude Code.
+- **Pedido original:** la spec del E2E de la barista antes de integrar E03, y luego su implementación.
+- **Respuesta generada:** un diseño con `webServer` de Playwright, la base de `.env.test` y la barista demo de `inicializarBase`.
+- **Defecto detectado:** E03 resolvió con un PostgreSQL descartable y un servidor propio por corrida (`iniciarEntornoE2E`), el encabezado `X-E2E-Fixtures-Token` y la cuenta `e2e_barista`, sin usuarios demo.
+- **Cómo se detectó:** la tarea 1.1 de E05 exigía revisar el contrato real de E03 en `dev` antes de escribir el test.
+- **Corrección:** un commit de spec propio (`3b5823d`) que adopta el contrato de E03 antes del commit del test (`2e8d21a`).
+- **Resultado:** E05-CA-01 a 03 aprobados en Chromium.
+- **Referencias:** PR #69.
+- **Sesión:** transcripción de Claude Code de Conrado (tramo no exportado).
+
 ## Candidatos pendientes
 
 | Tarea | Qué falta | Responsable |
 |---|---|---|
-| S27 (falla 27) | `SEGURIDAD-GRAPHQL.md` informa que una versión sin memoización de fragments tardó 1,7 s y la final 16 ms. Falta saber qué agente la generó y el registro de esa medición. | Conrado |
 | S29 (falla 29) | El control ya estaba activo y solo se agregó una regresión. No hay defecto de IA registrado. | Vladimir |
-| S25 y S30 | Revisar si hubo hallazgos en sus RED o en las revisiones de PR. | Vladimir y Conrado |
+| S25 | Revisar si hubo hallazgos en su RED o en la revisión del PR. | Vladimir |
+
+**Resueltos por Conrado.** S30 quedó documentado en los episodios 7 y 8. En S27 no hubo defecto de IA: la variante sin memoización fue un script descartable de Claude Code para comprobar que S27-CA-04 distingue la regla memoizada (16 ms) de una sin memoria (1,7 s), el 06/12/2026 antes del GREEN `0da8f0b`.
 
 ## Lo que mostraron estos episodios
 
