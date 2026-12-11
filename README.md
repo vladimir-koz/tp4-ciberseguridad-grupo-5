@@ -70,6 +70,310 @@ docker compose ps
 docker compose logs app
 ```
 
+## API GraphQL
+
+El contrato está en [`src/graphql/schema.graphql`](src/graphql/schema.graphql).
+Todas las operaciones van por `POST /graphql` con cuerpo JSON
+`{ "operationName", "query", "variables" }`. El sitio y el panel usan el mismo
+transporte, centralizado en [`src/public/js/graphql.js`](src/public/js/graphql.js).
+
+### Reglas del transporte
+
+| Situación | Respuesta |
+|---|---|
+| Método distinto de `POST` | HTTP 405 con `Allow: POST` |
+| Cabecera `Origin` de otro sitio | HTTP 403 `Origen no permitido.` |
+| `Content-Type` distinto de `application/json` | HTTP 415 |
+| JSON inválido o sin `query` | HTTP 400 |
+| Cuerpo mayor a 100 KiB (S32) | HTTP 413 |
+| Más de una operación en un arreglo (batching, S29) | Rechazado antes de ejecutar |
+
+Además, el servidor limita cada operación antes de ejecutarla: profundidad
+máxima 6 (S27), costo máximo 5000 (S28), como máximo 5 alias (S26) y listas
+paginadas con `limit` entre 1 y 50 (20 si se omite) y `offset` desde 0. En
+producción (`NODE_ENV=production`) la introspección está desactivada (S25) y
+los errores no incluyen sugerencias del esquema ni trazas (S31).
+
+### Errores con HTTP 200
+
+Cuando la operación es válida y falla al ejecutarse (sin sesión, sin permiso,
+datos inválidos o recurso inexistente), la respuesta es HTTP 200 y el fallo
+aparece en `errors`, con un código en `extensions.code`:
+
+```json
+{
+  "errors": [
+    {
+      "message": "Necesitás iniciar sesión.",
+      "path": ["pedidos"],
+      "extensions": { "code": "UNAUTHENTICATED" }
+    }
+  ],
+  "data": null
+}
+```
+
+| Código | HTTP | Significado |
+|---|---|---|
+| `UNAUTHENTICATED` | 200 | No hay sesión válida, o usuario y contraseña incorrectos en `login`. |
+| `FORBIDDEN` | 200 | Hay sesión, pero el rol no alcanza. |
+| `BAD_USER_INPUT` | 200 | Datos rechazados por la validación (por ejemplo, cantidad fuera de 1–20). |
+| `NOT_FOUND` | 200 | El recurso pedido no existe. |
+| `TOO_MANY_REQUESTS` | 200 / 400 | 200 al superar los intentos de `login`; 400 si la operación supera alias, paginación o costo y se rechaza antes de ejecutarse. |
+| `BAD_USER_INPUT` | 400 | Variables que no coinciden con el tipo declarado. |
+| `GRAPHQL_PARSE_FAILED` / `GRAPHQL_VALIDATION_FAILED` | 400 | Sintaxis inválida, campo inexistente o profundidad mayor a 6. |
+
+Por eso un cliente no debe mirar solo el código HTTP: aun con 200 tiene que
+revisar si la respuesta trae `errors`.
+
+### Sesión y roles
+
+`login` crea la sesión y devuelve la cookie `sid` (`HttpOnly`,
+`SameSite=Lax`, `Secure` en producción). El navegador la reenvía sola en las
+siguientes peticiones del mismo origen. Con `curl` hay que guardarla y
+reenviarla:
+
+```bash
+curl -s -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"operationName":"IniciarSesion","query":"mutation IniciarSesion($usuario: String!, $contrasena: String!) { login(usuario: $usuario, contrasena: $contrasena) { usuario rol } }","variables":{"usuario":"<usuario>","contrasena":"<contraseña>"}}' \
+  http://localhost:8080/graphql
+
+curl -s -b cookies.txt -H 'Content-Type: application/json' \
+  -d '{"operationName":"QuienSoy","query":"query QuienSoy { yo { usuario rol } }","variables":{}}' \
+  http://localhost:8080/graphql
+```
+
+Los roles son `ADMIN`, `BARISTA`, `MOZO` y `CLIENTE`. En las tablas
+siguientes, "Pública" significa que no requiere sesión. El campo
+`Pedido.cliente` y la relación `Mesa.pedidos` devuelven `FORBIDDEN` si quien
+consulta no es `ADMIN`, `BARISTA` ni `MOZO` (S30).
+
+### Consultas
+
+| Operación | Rol |
+|---|---|
+| `yo` | Pública (devuelve `null` sin sesión) |
+| `productos`, `producto`, `variedades`, `mesas`, `resenas` | Pública |
+| `pedido(id)` | Pública (seguimiento) |
+| `pedidos` | `ADMIN`, `BARISTA`, `MOZO` |
+| `usuarios`, `usuariosPaginados`, `productosAdmin`, `variedadesAdmin` | `ADMIN` |
+| `facturacion`, `cantidadVendidaPorTipo`, `masVendido`, `ticketPromedio`, `ventasPorVariedad`, `reportePorOrigen` | `ADMIN` |
+
+```graphql
+query Catalogo($filtro: FiltroProductos, $limit: Int, $offset: Int) {
+  productos(filtro: $filtro, limit: $limit, offset: $offset) {
+    id tipo nombre tamanio gramosCafe precio
+    variedad { nombre }
+  }
+}
+```
+
+```json
+{ "filtro": { "tipo": "EXPRESO", "precioMax": 5000 }, "limit": 10, "offset": 0 }
+```
+
+```graphql
+query DetalleProducto($id: ID!) {
+  producto(id: $id) { id nombre descripcion precio variedad { nombre descripcion } }
+}
+```
+
+```json
+{ "id": "1" }
+```
+
+```graphql
+query Origenes { variedades { nombre descripcion } }
+
+query Mesas($limit: Int) { mesas(limit: $limit) { id numero } }
+
+query Resenas($limit: Int, $offset: Int) {
+  resenas(limit: $limit, offset: $offset) { id autor texto puntaje creadaEn }
+}
+```
+
+```graphql
+query Seguimiento($id: ID!) {
+  pedido(id: $id) {
+    id estado total creadoEn
+    mesa { numero }
+    items { cantidad subtotal producto { nombre } }
+  }
+}
+```
+
+```json
+{ "id": "12" }
+```
+
+```graphql
+query ColaDePedidos($estado: EstadoPedido, $mesaId: Int, $limit: Int) {
+  pedidos(estado: $estado, mesaId: $mesaId, limit: $limit) {
+    id estado total creadoEn cliente
+    mesa { numero }
+    items { cantidad producto { nombre } }
+  }
+}
+```
+
+```json
+{ "estado": "PENDIENTE", "limit": 20 }
+```
+
+Consultas de administración (`ADMIN`):
+
+```graphql
+query Usuarios($limit: Int, $offset: Int) {
+  usuariosPaginados(limit: $limit, offset: $offset) { id usuario rol nombre }
+}
+
+query ProductosAdministrados($activo: Boolean, $limit: Int) {
+  productosAdmin(activo: $activo, limit: $limit) {
+    id nombre tipo variedad tamanio gramosCafe activo precioBase precioPorGramo precio
+  }
+}
+
+query Reportes {
+  facturacion { facturado pedidos }
+  cantidadVendidaPorTipo { tipo unidades }
+  masVendido { id nombre tipo unidades }
+  ticketPromedio { promedio }
+}
+
+query VentasDeUnOrigen($variedad: String!) {
+  ventasPorVariedad(variedad: $variedad) { variedad nombre unidades total }
+}
+
+query ReportePorOrigen($desde: String, $hasta: String) {
+  reportePorOrigen(desde: $desde, hasta: $hasta) { origen unidades facturado }
+}
+```
+
+`usuarios` y `variedadesAdmin` se consultan igual, sin argumentos.
+
+### Mutaciones
+
+| Operación | Rol |
+|---|---|
+| `login`, `logout`, `crearPedido` | Pública |
+| `crearResena` | Cualquier sesión (el autor sale de la sesión) |
+| `cambiarEstadoPedido` | `ADMIN`, `BARISTA` |
+| `eliminarResena` y todas las de administración | `ADMIN` |
+
+```graphql
+mutation IniciarSesion($usuario: String!, $contrasena: String!) {
+  login(usuario: $usuario, contrasena: $contrasena) { id usuario rol nombre }
+}
+
+mutation CerrarSesion { logout }
+```
+
+```graphql
+mutation EnviarPedido($input: NuevoPedidoInput!) {
+  crearPedido(input: $input) {
+    id estado total
+    items { cantidad subtotal producto { nombre } }
+  }
+}
+```
+
+```json
+{ "input": { "mesaId": 104, "items": [{ "productoId": "1", "cantidad": 2 }] } }
+```
+
+`mesaId` es el `id` de la mesa que devuelve `mesas` (por ejemplo, la mesa
+número 4 tiene `id` 104), no su número. Sin `mesaId` el pedido es para
+retirar; `cliente` es opcional (2 a 40 caracteres). Cada pedido
+lleva entre 1 y 20 ítems, con cantidades de 1 a 20. El precio lo calcula el
+servidor; el cliente nunca lo envía.
+
+```graphql
+mutation CambiarEstado($id: ID!, $estado: EstadoPedido!) {
+  cambiarEstadoPedido(id: $id, estado: $estado) { id estado }
+}
+```
+
+```json
+{ "id": "12", "estado": "EN_PREPARACION" }
+```
+
+```graphql
+mutation PublicarResena($texto: String!, $puntaje: Int!) {
+  crearResena(texto: $texto, puntaje: $puntaje) { id autor texto puntaje creadaEn }
+}
+
+mutation BorrarResena($id: ID!) { eliminarResena(id: $id) }
+```
+
+```json
+{ "texto": "Muy buen cortado.", "puntaje": 5 }
+```
+
+La reseña admite de 1 a 500 caracteres y un puntaje de 1 a 5.
+
+Mutaciones de administración (`ADMIN`):
+
+```graphql
+mutation CambiarRol($usuarioId: ID!, $rol: Rol!) {
+  cambiarRol(usuarioId: $usuarioId, rol: $rol) { id usuario rol }
+}
+
+mutation EditarUsuario($usuarioId: ID!, $input: ActualizarUsuarioInput!) {
+  actualizarUsuario(usuarioId: $usuarioId, input: $input) { id usuario nombre }
+}
+
+mutation NuevoProducto($input: ProductoAdministradoInput!) {
+  crearProducto(input: $input) { id nombre tipo precio activo }
+}
+
+mutation EditarProducto($productoId: ID!, $input: ActualizarProductoInput!, $activo: Boolean) {
+  actualizarProducto(productoId: $productoId, input: $input, activo: $activo) { id nombre precio activo }
+}
+
+mutation BajaProducto($productoId: ID!) {
+  desactivarProducto(productoId: $productoId) { id activo }
+}
+
+mutation CambiarMiContrasena($nueva: String!) { cambiarContrasenaPropia(nueva: $nueva) }
+
+mutation ProbarConexion($host: String!) { probarConexion(host: $host) }
+
+mutation TokenParaImagenes { csrfTokenImagenes }
+```
+
+```json
+{
+  "input": {
+    "nombre": "Cortado",
+    "tipo": "EXPRESO",
+    "variedad": "Colombia",
+    "tamanio": "Pocillo",
+    "gramosCafe": 18,
+    "precioBase": "1500",
+    "precioPorGramo": "100"
+  }
+}
+```
+
+Un `ADMIN` no puede cambiar su propio rol con `cambiarRol`.
+
+### Excepciones REST
+
+| Ruta | Uso |
+|---|---|
+| `GET /api/salud` | Estado del servicio, sin sesión. Lo usa el healthcheck de Docker. |
+| `POST /api/admin/imagenes` | Subida de imágenes de productos. Requiere sesión `ADMIN` y la cabecera `X-CSRF-Token` con el valor de `csrfTokenImagenes`. Acepta JSON `{ "nombre", "contenidoBase64" }` con PNG, JPG o WEBP de hasta 512 KB. |
+
+La subida queda en REST porque GraphQL sobre JSON no tiene un mecanismo
+estándar para archivos.
+
+### Operaciones solo de prueba
+
+`resetear` y `sembrar` existen únicamente en `src/graphql/schema.test.graphql`.
+Las carga el entorno E2E descartable y exigen el token de fixtures (ver
+[Entorno E2E descartable](#entorno-e2e-descartable-e03)). No forman parte de la
+API de producción.
+
 ## Testing
 
 Usá Node.js 22.20 o superior dentro de la serie 22, o Node.js 24+, y ejecutá
