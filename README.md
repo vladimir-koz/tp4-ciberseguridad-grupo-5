@@ -1,8 +1,23 @@
 # Cafetería Origen
 
-Aplicación para el trabajo final de Programación IV de UTN FRBB. El sitio permite consultar el catálogo, armar un pedido y publicar reseñas. El panel administrativo reúne los pedidos, productos, reportes y usuarios. La aplicación usa una API REST en Express 4 y TypeScript, una interfaz en JavaScript y PostgreSQL 16.
+Aplicación para el trabajo final de Programación IV de UTN FRBB. El sitio permite consultar el catálogo, armar un pedido y publicar reseñas. El panel administrativo reúne los pedidos, productos, reportes y usuarios. La aplicación expone una API GraphQL en `POST /graphql` (Express 4, Apollo Server 4, GraphQL 16 y TypeScript), una interfaz en JavaScript y PostgreSQL 16. Las únicas rutas REST que se conservan son `GET /api/salud` y `POST /api/admin/imagenes`.
 
 La base del proyecto está identificada por el tag `tp4-final`. Su [documentación histórica](docs/tp4/README.md) y su [informe](docs/tp4/informe/INFORME.md) quedan en `docs/tp4/`.
+
+## Requisitos
+
+| Herramienta | Versión | Para qué |
+|---|---|---|
+| Docker con Compose v2 | Actual | Ejecutar la aplicación y su base (`docker compose`). |
+| Node.js | `^22.20.0` o `>=24.0.0` (campo `engines` de `package.json`) | Instalar dependencias, Codegen, typecheck y pruebas fuera de Docker. |
+| npm | El incluido con Node.js (lockfile v3) | `npm ci` reproduce exactamente `package-lock.json`. |
+| PostgreSQL | **16**, con `psql`, `pg_config`, `initdb` y `pg_ctl` | Base dedicada de pruebas (P04) y clústeres temporales de las suites. |
+| OpenSpec | 1.16.1 | Validar las especificaciones (ver [Desarrollo con OpenSpec](#desarrollo-con-openspec)). |
+| Chromium de Playwright | El de `@playwright/test` 1.65.2 | Recorridos E2E (`npm run test:e2e`). |
+
+La aplicación con Docker no necesita Node.js ni PostgreSQL en el host. Las
+pruebas, en cambio, corren **sin Docker**: usan Node.js local y una instancia
+local de PostgreSQL 16, separada de la base del contenedor.
 
 ## Instalación y configuración
 
@@ -10,6 +25,12 @@ Para ejecutar la aplicación, usá Docker con Compose. Desde la raíz del reposi
 
 ```bash
 cp .env.example .env
+```
+
+En Windows con PowerShell:
+
+```powershell
+Copy-Item .env.example .env
 ```
 
 Completá `.env` con estos valores.
@@ -21,7 +42,17 @@ Completá `.env` con estos valores.
 | `APP_PORT` | Puerto publicado en el host. Usa 8080 por defecto. Si está ocupado, elegí un puerto libre. |
 | `SESSION_SECRET` | Opcional. Si se configura, debe tener al menos 32 caracteres. |
 
-Podés generar cada contraseña con `openssl rand -hex 32`. Mantené `.env` fuera de Git. Los scripts de inicialización de PostgreSQL se ejecutan cuando el volumen está vacío. Si ya existe un volumen, cambiar `.env` requiere actualizar las credenciales de la base por separado.
+Podés generar cada contraseña con `openssl rand -hex 32`. En PowerShell, sin
+OpenSSL, este bloque produce un valor equivalente con el generador criptográfico
+de .NET:
+
+```powershell
+$b = New-Object byte[] 32
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+-join ($b | ForEach-Object { $_.ToString('x2') })
+```
+
+Mantené `.env` fuera de Git. Los scripts de inicialización de PostgreSQL se ejecutan cuando el volumen está vacío. Si ya existe un volumen, cambiar `.env` requiere actualizar las credenciales de la base por separado.
 
 ## Ejecución
 
@@ -68,6 +99,40 @@ aplica la migración F04. Si cualquiera de esos nombres ya existe en la
 instancia, se detiene. La variable exportada basta para ejecutar los tests
 desde la misma terminal. Vitest también puede leer una URL propia desde
 `.env.test`, si se prefiere conservarla localmente.
+
+#### P04 nuevo en Windows (PowerShell)
+
+Con el instalador oficial, PostgreSQL 16 queda como servicio y sus binarios en
+`C:\Program Files\PostgreSQL\16\bin`. Antes de preparar nada, comprobá el
+servicio, la versión y el puerto efectivo; no asumas el 5432 ni el de otro
+integrante.
+
+```powershell
+Get-Service *postgres*
+$env:Path = "C:\Program Files\PostgreSQL\16\bin;$env:Path"
+pg_config --version
+psql -X -U postgres -h 127.0.0.1 -p 5432 -d postgres -c "SHOW port; SELECT version();"
+```
+
+`psql` pide la contraseña del administrador `postgres` definida al instalar;
+no es la del rol de pruebas `origen_test_app`, que genera el bloque siguiente.
+Ajustá `$puerto_p04` al puerto que informó `SHOW port`.
+
+```powershell
+$puerto_p04 = 5432
+$b = New-Object byte[] 24
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b)
+$env:ORIGEN_TEST_DB_PASSWORD = -join ($b | ForEach-Object { $_.ToString('x2') })
+psql -X -U postgres -h 127.0.0.1 -p $puerto_p04 -d postgres -f tests/db/preparar.sql
+if ($LASTEXITCODE -eq 0) {
+  $env:TEST_DATABASE_URL = "postgresql://origen_test_app:$($env:ORIGEN_TEST_DB_PASSWORD)@127.0.0.1:$puerto_p04/origen_test"
+}
+Remove-Item Env:ORIGEN_TEST_DB_PASSWORD
+```
+
+Si el script informa que los nombres ya existen, no lo repitas: revisá primero
+si `origen_test` es un P04 previo (comentario `cafeteria-origen:testing`) y,
+en ese caso, seguí con la actualización de la sección siguiente.
 
 ### Actualizar un P04 existente a F04
 
@@ -145,6 +210,22 @@ npm run test:seguridad
 npm run check:security
 npm run typecheck
 ```
+
+| Script | Qué hace | ¿Necesita PostgreSQL? |
+|---|---|---|
+| `npm run codegen` | Regenera los tipos de `src/graphql/generated/` desde `src/graphql/schema.graphql`. | No |
+| `npm run typecheck` | `tsc --noEmit` con TypeScript estricto. | No |
+| `npm run check:security` | Checklist estático de los controles de seguridad. | No |
+| `npm test` | Proyectos Vitest `unitarios`, `resolvers`, `http` y `e03`. | Sí (P04 y binarios de PostgreSQL 16) |
+| `npm run test:seguridad` | Proyectos `seguridad` y `seguridad-graphql` (TP4 y S25–S32). | Sí |
+| `npm run test:todo` | Todos los proyectos de Vitest en una corrida. | Sí |
+| `npm run test:e2e` | Recorridos Playwright (ver E03/E05). | Sí (clúster descartable propio) |
+| `npm run test:smoke:docker` | Smoke contra el contenedor (`vitest.smoke.config.mts`). | Docker en ejecución |
+
+Después de `npm run codegen`, `git diff src/graphql/generated` debe quedar
+vacío. En Windows con `core.autocrlf=true`, Git puede listar esos archivos
+como modificados solo por fin de línea; `git diff --ignore-cr-at-eol` lo
+confirma y `git checkout -- src/graphql/generated` los restaura.
 
 `npm test` corre los unitarios y las pruebas funcionales. Para ejecutar
 también las regresiones de seguridad en una sola corrida, usá
