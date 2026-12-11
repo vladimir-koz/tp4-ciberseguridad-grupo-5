@@ -1,15 +1,13 @@
-# Sesión: C06 spec del seguimiento en el sitio
+# C06 seguimiento del pedido en el sitio: especificación
 
-| Campo | Valor |
-|---|---|
-| Integrante | Conrado Lanusse |
-| Tarea | C06 — Seguimiento del pedido en el sitio |
-| Tipo | Spec (OpenSpec) |
-| Fecha | 2026-12-09, 21:36 a 21:52 (hora de Argentina) |
-| Herramienta | Claude Code (extensión de VS Code), modelo `claude-opus-5-5` |
-| Resultado | `0611bdb` spec: C06 seguimiento del pedido en el sitio, integrado por el PR #82 |
-
-Tramo de una sesión de Claude Code, entre `2026-12-10T00:36:08Z` y `2026-12-10T00:52:35Z`. La depuración se describe en el [índice](README.md).
+- **Integrante:** Conrado Lanusse
+- **Agente:** Claude Code (extensión de VS Code), modelo `claude-opus-5-5`
+- **Fecha:** 09/12/2026, 21:36 a 21:52 (hora de Argentina; tramo `2026-12-10T00:36:08Z` a `2026-12-10T00:52:35Z`)
+- **Tarea:** C06 — Seguimiento del pedido en el sitio
+- **PR y commits:** #82, `0611bdb` (spec)
+- **Método de exportación:** recorte por horario de la transcripción JSONL local que guarda Claude Code, convertida a Markdown con un script de conversión propio (no versionado). Es un tramo de una sesión larga en la que Conrado trabajó todas sus tareas.
+- **Limitaciones del método:** no incluye el razonamiento interno del agente ni el contenido de los archivos leídos o escritos (está en los commits). De cada resultado de comando se conservan las primeras 25 líneas, marcando `[… N líneas omitidas]`. Los horarios de cada turno están en UTC.
+- **Omisiones por depuración:** con `[OMITIDO]` se reemplazaron correos, el usuario del sistema en rutas, el identificador de la sesión, contraseñas y secretos asignados en variables y tokens hexadecimales. Se quitaron los recordatorios automáticos del sistema y las notas del IDE sobre archivos abiertos. Los resultados que mostraban el material interno de planificación del grupo, que no se versiona, figuran como omitidos.
 
 ---
 

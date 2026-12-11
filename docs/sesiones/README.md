@@ -1,26 +1,63 @@
-# Sesiones de IA
+# Sesiones de trabajo exportadas
 
-Transcripciones reales y depuradas de sesiones de trabajo con agentes de IA. Hay una sesión de spec, una de TDD y una de seguridad. Cada archivo indica integrante, tarea, fecha, herramienta y los commits y PR que produjo.
+La consigna pide al menos tres sesiones reales exportadas: una de
+especificación, una de implementación con TDD y una de seguridad. Esta carpeta
+las reúne y las vincula con la tarea, el PR y los commits que produjeron.
 
-| Archivo | Integrante | Tarea | Tipo | Herramienta |
+## Estado
+
+| Categoría | Tarea | Integrante y agente | Archivo | Estado |
 |---|---|---|---|---|
-| [2026-12-09-conrado-c06-spec.md](2026-12-09-conrado-c06-spec.md) | Conrado Lanusse | C06 — Seguimiento del pedido en el sitio | Spec | Claude Code (`claude-opus-5-5`) |
-| [2026-12-08-conrado-f10-tdd.md](2026-12-08-conrado-f10-tdd.md) | Conrado Lanusse | F10 — DataLoader y N+1 | TDD | Claude Code (`claude-opus-5-5`) |
-| [2026-12-07-conrado-s30-seguridad.md](2026-12-07-conrado-s30-seguridad.md) | Conrado Lanusse | S30 — Autorización por campo | Seguridad | Claude Code (`claude-opus-5-5`) |
+| Especificación | C06, seguimiento del pedido en el sitio (PR #82, `0611bdb`) | Conrado, Claude Code | [2026-12-09-c06-especificacion.md](2026-12-09-c06-especificacion.md) | Exportada |
+| Implementación TDD | F10, DataLoader y N+1 (PR #61, rojo `6bdfa55`, verde `88c1652`) | Conrado, Claude Code | [2026-12-08-f10-implementacion-tdd.md](2026-12-08-f10-implementacion-tdd.md) | Exportada |
+| Seguridad | S30, autorización por campo (PR #36 y #60, rojo `4cae51d`, verde `a82b734`) | Conrado, Claude Code | [2026-12-07-s30-seguridad.md](2026-12-07-s30-seguridad.md) | Exportada |
 
-## Cómo se obtuvieron las sesiones de Conrado
+Con estas tres se cubren las categorías mínimas. Quedan propuestas, como
+sesiones adicionales que respaldarían episodios de
+[`USO-DE-IA.md`](../../USO-DE-IA.md):
 
-Las tres son tramos de una misma sesión larga de Claude Code (extensión de VS Code), en la que se trabajaron S27, S28, F05, F06, S30, F10, C07, E05 y C06. La transcripción original (JSONL local de Claude Code) se recortó por horario a la tarea de cada archivo y se convirtió a Markdown con un script descartable. Los horarios de los encabezados de turno están en UTC.
+| Categoría | Tarea propuesta | Responsable de la exportación | Estado |
+|---|---|---|---|
+| Especificación | Spec de F09 o de C08 (`spec/f09`, PR #77; `spec/c08`, PR #85) | Vladimir | **PENDIENTE** |
+| Implementación TDD | F02, RED/GREEN y corrección del PR #45 (`80ed24d`, `8ede182`, `60486b1`) | Jano y Vladimir | **PENDIENTE** |
+| Seguridad | S26, S31 o S32 (episodios 3 a 5 de [`USO-DE-IA.md`](../../USO-DE-IA.md)) | Vladimir | **PENDIENTE** |
 
-La depuración conserva y omite lo siguiente:
+Las sesiones de Conrado respaldan los episodios 7 a 9 de `USO-DE-IA.md`; las
+propuestas, los episodios 1 a 5. Si el responsable tiene la sesión de otra
+tarea de la misma categoría, se puede usar en su lugar actualizando esta tabla.
 
-- **Se conserva:** los mensajes de Conrado, las respuestas visibles del agente, cada uso de herramienta (comando con su descripción, o archivo leído o escrito) y las primeras 25 líneas de cada resultado de comando.
-- **Se omite:**
-  - el razonamiento interno del agente, que no se muestra en la interfaz;
-  - los recordatorios automáticos del sistema y las notas del IDE sobre archivos abiertos;
-  - el contenido de los archivos leídos o escritos, que está en los commits indicados;
-  - las líneas de resultado que superan el límite, marcadas con `[… N líneas omitidas]`;
-  - los resultados que muestran el material interno de planificación del grupo, que no se versiona.
-- **Se reemplaza:** correos (`[correo]`), el usuario del sistema en rutas (`<usuario>`), el identificador de la sesión, contraseñas y secretos asignados en variables (`[oculto]`) y tokens hexadecimales de 64 caracteres (`[token]`).
+## Qué tiene que incluir cada archivo
 
-Los commits de Conrado no llevan trailer de coautoría del agente; la atribución de IA de esas tareas queda registrada aquí y en [USO-DE-IA.md](../../USO-DE-IA.md).
+Nombre: `AAAA-MM-DD-<tarea>-<categoria>.md`, por ejemplo
+`2026-12-08-f02-implementacion-tdd.md`. Cada archivo empieza con este
+encabezado:
+
+```markdown
+# <Tarea>: <categoría>
+
+- **Integrante:** <nombre>
+- **Agente:** <herramienta y modelo>
+- **Fecha:** <dd/mm/aaaa>
+- **Tarea:** <ID y nombre>
+- **PR y commits:** <#PR>, <SHA>
+- **Método de exportación:** <comando o función usada>
+- **Limitaciones del método:** <por ejemplo, no incluye las salidas de las herramientas>
+- **Omisiones por depuración:** <qué se quitó y por qué>
+```
+
+Debajo va la exportación real, sin reescribirla. Tiene que mostrar el pedido,
+las respuestas y las etapas relevantes (spec, RED, GREEN o revisión, según la
+categoría). Un resumen redactado después no sirve como sesión.
+
+## Depuración antes de subir
+
+Antes de hacer commit, revisar y reemplazar por `[OMITIDO]`:
+
+- contraseñas, tokens, cookies (`sid`), valores de `SESSION_SECRET` y URLs de
+  base de datos con credenciales;
+- contenido de `.env` o `.env.test`;
+- rutas personales del sistema que no aporten (por ejemplo,
+  `C:\Users\<nombre>\...`);
+- datos personales que no sean del proyecto (mails, teléfonos).
+
+Registrar cada omisión en el encabezado. No subir exportaciones crudas.

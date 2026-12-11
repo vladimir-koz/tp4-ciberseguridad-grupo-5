@@ -1,6 +1,6 @@
 # Seguridad GraphQL: fallas 25 a 32
 
-Base revisada: `dev` en `a116889` (08/12/2026).
+Base revisada: `dev` en `c2e1734` (10/12/2026).
 
 **Sobre la observación:** en las fallas 25, 26, 29, 31 y 32 se observó el comportamiento ya corregido; no se registró el estado previo, así que la explicación de esos riesgos es teórica. Las fallas 27, 28 y 30 indican su propia evidencia.
 
@@ -26,8 +26,9 @@ Base revisada: `dev` en `a116889` (08/12/2026).
 ## 26. Abuso de alias
 
 - **Qué es:** con alias, una sola petición repite el mismo campo muchas veces, por ejemplo varios intentos de login.
-- **Cómo se observó:** el 08/12/2026, en localhost, una consulta con seis alias respondió HTTP 400 `TOO_MANY_REQUESTS`. Con la mutation `login` y datos incorrectos, los primeros cinco intentos respondieron `UNAUTHENTICATED` y el sexto y séptimo `TOO_MANY_REQUESTS` (HTTP 200, con el error en `errors`).- **Cómo se corrigió:** máximo 5 alias por operación seleccionada, contando fragments (`contarAlias`), con HTTP 400 `TOO_MANY_REQUESTS`. Además, la mutation `login` consume el mismo presupuesto que el login REST: 5 fallos cada 15 minutos por IP (`src/services/limite-intentos-login.ts`).
-- **Test:** `tests/integration/s26-alias.test.ts`, `tests/integration/s26-intentos-login.test.ts` y `tests/integration/f08-autenticacion.test.ts` (F08-CA-06, cupo compartido).
+- **Cómo se observó:** el 08/12/2026, en localhost, una consulta con seis alias respondió HTTP 400 `TOO_MANY_REQUESTS`. Con la mutation `login` y datos incorrectos, los primeros cinco intentos respondieron `UNAUTHENTICATED` y el sexto y séptimo `TOO_MANY_REQUESTS` (HTTP 200, con el error en `errors`).
+- **Cómo se corrigió:** máximo 5 alias por operación seleccionada, contando fragments (`contarAlias`), con HTTP 400 `TOO_MANY_REQUESTS`. Además, la mutation `login` consume un presupuesto de 5 fallos cada 15 minutos por IP (`src/services/limite-intentos-login.ts`). Hasta C08 ese presupuesto se compartía con el login REST; desde que C08 retiró REST (#86) solo aplica a GraphQL.
+- **Test:** `tests/integration/s26-alias.test.ts`, `tests/integration/s26-intentos-login.test.ts` y `tests/integration/f08-autenticacion.test.ts` (F08-CA-06, intentos alcanzados por GraphQL).
 - **Trazabilidad:** S26: PR #51, rojo `7c7f8c7`, verde `c10215b`. Login GraphQL (F08): PR #53, rojo `483c7d0`, verde `feb1fbb`.
 - **En un proyecto real:** guardaríamos los intentos en un almacén compartido, para que el límite valga entre varias instancias y reinicios, y combinaríamos IP y cuenta.
 
@@ -85,11 +86,13 @@ Base revisada: `dev` en `a116889` (08/12/2026).
 
 ## Verificación
 
-Ejecutada por Claude en un entorno Linux sobre `a116889`:
+Ejecutada por Claude en un entorno Linux, con un usuario sin privilegios, sobre `c2e1734`:
 
-- `npm run test:seguridad`: 258/258.
-- `npm run check:security`: 37/37 controles críticos.
+- `npm test`: 706/706 en 79 archivos.
+- `npm run test:seguridad`: 448/448.
+- `npm run check:security`: 37/37 controles críticos, con los avisos recomendados `AUTH-13` y `CFG-05`.
 - `npm run typecheck`: sin errores.
-- `npm test`: no quedó verde. 436 pruebas pasaron, 3 fallaron y 20 se omitieron. Las fallas son de migración (`f04-migracion`, `f06-migracion-estados`) y la suite `e03-reset-seed` no llegó a ejecutarse. En `f04-migracion` la causa es que ese entorno ejecutaba como root; las demás no se diagnosticaron.
+
+Una ejecución anterior sobre `a116889` mostró fallas en pruebas de migración. Se debían, al menos en `f04-migracion`, a que ese entorno corría como root e `initdb` no lo permite; con un usuario sin privilegios desaparecieron.
 
 Observación manual en localhost (fallas 25, 26, 29, 31 y 32): realizada por Jano el 08/12/2026 con la aplicación en Docker y modo producción.
