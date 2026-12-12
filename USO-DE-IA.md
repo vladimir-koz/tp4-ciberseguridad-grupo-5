@@ -1,6 +1,6 @@
 # Uso de IA
 
-Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (10/12/2026): commits, PR y los `tasks.md` archivados de OpenSpec. No se copió ninguna conversación. Cuando un dato solo vive en una sesión que no tenemos, figura como **PENDIENTE** con su responsable. Los episodios 6 a 12 los agregó Conrado a partir de sus commits y de la transcripción de su sesión de Claude Code, exportada en parte en [`docs/sesiones/`](docs/sesiones/README.md).
+Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (10/12/2026): commits, PR y los `tasks.md` archivados de OpenSpec. No se copió ninguna conversación. Cuando un dato solo vive en una sesión que no está en el repositorio, se indica como no disponible y quién la tiene. Los episodios 6 a 12 los agregó Conrado a partir de sus commits y de la transcripción de su sesión de Claude Code, exportada en parte en [`docs/sesiones/`](docs/sesiones/README.md).
 
 | # | Tarea | Agente | Falla 25–32 | Defecto en una frase |
 |---|---|---|---|---|
@@ -34,26 +34,26 @@ Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (
 - **Corrección:** `60486b1`. Agrega `precioEnCentavos`, la comparación en centavos antes de paginar, `LIMIT/OFFSET` en SQL cuando no hay `precioMax` y un camino GraphQL aparte que no cambia REST. También completa el `Purpose` de la spec.
 - **Resultado:** 7 pruebas de regresión y 6 casos originales aprobados. `npm test` 130 aprobadas, `test:seguridad` 86/86, `check:security` 37/37, `openspec validate --all --strict` 10/10.
 - **Referencias:** PR #45. RED original `80ed24d`, GREEN `8ede182`, archivado `fe9bd0f`. Evidencia detallada en `openspec/changes/archive/2026-12-08-f02-catalogo-filtros/tasks.md`.
-- **Sesión:** la de Claude (Jano) y la de Codex (Vladimir). **PENDIENTE:** exportarlas y guardarlas en `docs/sesiones/`. Responsables: Jano y Vladimir.
+- **Sesión:** la de Claude (Jano) y la de Codex (Vladimir), no exportadas al repositorio. Las tres sesiones exigidas están en [`docs/sesiones/`](docs/sesiones/README.md).
 
 ## Episodio 2: F08, autenticación GraphQL
 
 - **Fecha:** 08/12/2026.
 - **Integrante y agente:** Vladimir con Codex (tráiler `Co-Authored-By: Codex` en los commits).
-- **Pedido original:** implementar F08 (`login`, `logout`, `yo`) con la sesión compartida con REST y el cupo de intentos de S26. Texto del pedido: **PENDIENTE** (sesión de Vladimir).
+- **Pedido original:** implementar F08 (`login`, `logout`, `yo`) con la sesión compartida con REST y el cupo de intentos de S26. Texto del pedido: no disponible en el repositorio (sesión de Vladimir).
 - **Respuesta generada:** un contexto de Apollo con un getter propio de `usuario`.
 - **Defecto detectado:** Apollo copia las propiedades propias del contexto y conserva su prototipo, así que el getter se convertía en un valor fijo y la sesión no se actualizaba. También un caso de producción conservaba la copia del modo desarrollo de su mock de Vitest.
 - **Cómo se detectó:** primera corrida del GREEN: 29 de 32 casos aprobados. Fallaron dos casos seriales de resolvers.
 - **Corrección:** el getter de `usuario` pasó al prototipo del contexto. En la fixture solo se ajustó el acceso a `nodeEnv`; se conservaron las expectativas del RED.
 - **Resultado:** los casos de F08 aprobaron en la corrida final registrada en el archivo de la tarea.
 - **Referencias:** PR #53, RED `483c7d0`, GREEN `feb1fbb`. Evidencia en `openspec/changes/archive/2026-12-08-f08-autenticacion-graphql/tasks.md`.
-- **Sesión:** **PENDIENTE** (Vladimir).
+- **Sesión:** sesión de Codex de Vladimir, no exportada al repositorio.
 
 ## Episodio 3: S26, alias y límite de intentos (falla 26)
 
 - **Fecha:** 08/12/2026.
 - **Integrante y agente:** Vladimir con Codex.
-- **Pedido original:** limitar los alias a 5 por operación y compartir el cupo de 5 fallos de login entre REST y GraphQL. Texto del pedido: **PENDIENTE**.
+- **Pedido original:** limitar los alias a 5 por operación y compartir el cupo de 5 fallos de login entre REST y GraphQL. Texto del pedido: no disponible en el repositorio (sesión de Vladimir).
 - **Respuesta generada:** pruebas del RED y la implementación del límite.
 - **Defectos detectados:**
   1. Una prueba nueva del login REST esperaba una política `SameSite` distinta de la real.
@@ -62,33 +62,33 @@ Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (
 - **Corrección:** la expectativa se ajustó a `SameSite=Lax`, tras confirmarla en el middleware vigente. El armado de la cabecera se cambió sin modificar el verificador.
 - **Resultado:** 25 de 25 casos de la batería aprobados y 37/37 controles críticos.
 - **Referencias:** PR #51, RED `7c7f8c7`, GREEN `c10215b`. Evidencia en `openspec/changes/archive/2026-12-08-s26-alias-rate-limiting/tasks.md`.
-- **Sesión:** **PENDIENTE** (Vladimir).
+- **Sesión:** sesión de Codex de Vladimir, no exportada al repositorio.
 
 ## Episodio 4: S31, mensajes de error seguros (falla 31)
 
 - **Fecha:** 08/12/2026.
 - **Integrante y agente:** Vladimir con Codex.
-- **Pedido original:** probar en producción que los errores no sugieren nombres del esquema. Texto del pedido: **PENDIENTE**.
+- **Pedido original:** probar en producción que los errores no sugieren nombres del esquema. Texto del pedido: no disponible en el repositorio (sesión de Vladimir).
 - **Respuesta generada:** pruebas del RED, que incluían un caso nuevo para F04.
 - **Defecto detectado:** la prueba nueva de F04 indicaba mal la columna del error en el documento de prueba.
 - **Cómo se detectó:** primera corrida del RED.
 - **Corrección:** se corrigió la coordenada del documento y se repitió la batería.
 - **Resultado:** 1 fallo y 16 aprobadas de 17. La mayoría de los criterios ya pasaban por el formateador de errores previo, y quedaron registrados como regresión.
 - **Referencias:** PR #49, RED `a5fa5fd`, GREEN `99ae3ce`. Evidencia en `openspec/changes/archive/2026-12-08-s31-errores-seguros/tasks.md`.
-- **Sesión:** **PENDIENTE** (Vladimir).
+- **Sesión:** sesión de Codex de Vladimir, no exportada al repositorio.
 
 ## Episodio 5: S32, tamaño de petición (falla 32)
 
 - **Fecha:** 07/12/2026.
 - **Integrante y agente:** Vladimir con Codex.
-- **Pedido original:** limitar el cuerpo de `/graphql` a 102400 bytes, también comprimido. Texto del pedido: **PENDIENTE**.
+- **Pedido original:** limitar el cuerpo de `/graphql` a 102400 bytes, también comprimido. Texto del pedido: no disponible en el repositorio (sesión de Vladimir).
 - **Respuesta generada:** pruebas del RED, con una ampliación para cuerpos gzip.
 - **Defecto detectado:** una corrida de diagnóstico serializaba el búfer gzip como JSON, así que no probaba un cuerpo comprimido real.
 - **Cómo se detectó:** al revisar la corrida de diagnóstico; el archivo de la tarea la excluye de los resultados.
 - **Corrección:** las pruebas enviaron el búfer como binario con `Content-Encoding: gzip`, tras afirmar la longitud UTF-8 del JSON.
 - **Resultado:** en el RED, 10 de 14 casos aprobados y 4 fallos; en el GREEN, el caso S32-CA-01 pasó 5/5.
 - **Referencias:** PR #40, RED `d6ee2df`, GREEN `291d7e6`. Evidencia en `openspec/changes/archive/2026-12-07-s32-limite-tamano-peticion/tasks.md`.
-- **Sesión:** **PENDIENTE** (Vladimir).
+- **Sesión:** sesión de Codex de Vladimir, no exportada al repositorio.
 
 ## Episodio 6: S28, costo y paginación (falla 28)
 
