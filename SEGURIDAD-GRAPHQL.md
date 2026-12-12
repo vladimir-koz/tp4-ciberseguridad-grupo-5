@@ -18,7 +18,8 @@ Base revisada: `dev` en `c2e1734` (10/12/2026).
 ## 25. Introspección abierta en producción
 
 - **Qué es:** cualquiera puede pedir el esquema completo y conocer tipos, campos y operaciones.
-- **Cómo se observó:** el 08/12/2026, en localhost con `NODE_ENV=production` y desde la consola del navegador, `{ __schema { queryType { name } } }` respondió HTTP 400 `GRAPHQL_VALIDATION_FAILED`, sin datos del esquema.- **Cómo se corrigió:** en `src/app.ts`, `introspection` queda desactivada cuando el entorno es de producción y se agrega `ApolloServerPluginLandingPageDisabled`. Fuera de producción sigue disponible para desarrollar.
+- **Cómo se observó:** el 08/12/2026, en localhost con `NODE_ENV=production` y desde la consola del navegador, `{ __schema { queryType { name } } }` respondió HTTP 400 `GRAPHQL_VALIDATION_FAILED`, sin datos del esquema.
+- **Cómo se corrigió:** en `src/app.ts`, `introspection` queda desactivada cuando el entorno es de producción y se agrega `ApolloServerPluginLandingPageDisabled`. Fuera de producción sigue disponible para desarrollar.
 - **Test:** `tests/integration/s25-introspeccion.test.ts` y `tests/resolvers/s25-introspeccion.test.ts`.
 - **Trazabilidad:** spec PR #55; PR #56; rojo `e594297`, verde `0f9c62b`.
 - **En un proyecto real:** además de desactivarla, publicaríamos el esquema solo en un registro interno. Ocultarlo no reemplaza la autorización.
@@ -54,7 +55,8 @@ Base revisada: `dev` en `c2e1734` (10/12/2026).
 ## 29. Batching sin límite
 
 - **Qué es:** enviar un arreglo de operaciones en una sola petición para eludir límites por petición.
-- **Cómo se observó:** el 08/12/2026, en localhost, un arreglo con dos operaciones respondió HTTP 400 `Solicitud JSON inválida.`- **Cómo se corrigió:** `allowBatchedHttpRequests: false` en `src/app.ts`, y `src/graphql/http.ts` rechaza el arreglo con HTTP 400 antes de llegar a Apollo.
+- **Cómo se observó:** el 08/12/2026, en localhost, un arreglo con dos operaciones respondió HTTP 400 `Solicitud JSON inválida.`
+- **Cómo se corrigió:** `allowBatchedHttpRequests: false` en `src/app.ts`, y `src/graphql/http.ts` rechaza el arreglo con HTTP 400 antes de llegar a Apollo.
 - **Test:** `tests/integration/s29-batching.test.ts` (S29-CA-01, 02).
 - **Trazabilidad:** PR #35; `62909fb`. Es un test de regresión: el control ya estaba activo, por eso no hay commit rojo.
 - **En un proyecto real:** si hiciera falta batching, lo limitaríamos a pocas operaciones y aplicaríamos los presupuestos a la suma.
@@ -62,7 +64,7 @@ Base revisada: `dev` en `c2e1734` (10/12/2026).
 ## 30. Autorización por campo ausente
 
 - **Qué es:** proteger solo la operación permite llegar a datos sensibles a través de relaciones: desde el seguimiento público `pedido(id)` se podría navegar a `mesa { pedidos }` y al contacto de otros clientes.
-- **Cómo se observó:** en el TP4, `GET /api/pedidos/:id` es público y devuelve el contacto del cliente: el caso TP4 «GET /api/pedidos/:id devuelve el pedido con sus items» lo comprueba sin sesión. Al revisar el código para F06 se encontró además que `GET /api/pedidos` y `PATCH /api/pedidos/:id/estado` no exigen sesión ni rol (hallazgo informado al grupo; esas rutas se retiran en C08). En GraphQL, S30-CA-04 envía como anónimo y como mozo la misma consulta con `cliente` y `mesa { pedidos }`.
+- **Cómo se observó:** en el TP4, `GET /api/pedidos/:id` es público y devuelve el contacto del cliente: el caso TP4 «GET /api/pedidos/:id devuelve el pedido con sus items» lo comprueba sin sesión. Al revisar el código para F06 se encontró además que `GET /api/pedidos` y `PATCH /api/pedidos/:id/estado` no exigen sesión ni rol (hallazgo informado al grupo; C08 retiró esas rutas en el PR #86). En GraphQL, S30-CA-04 envía como anónimo y como mozo la misma consulta con `cliente` y `mesa { pedidos }`.
 - **Cómo se corrigió:** `Mesa.pedidos` y `Pedido.cliente` se agregaron anulables y con el control de rol dentro de su propio resolver (`soloPersonal`), antes de leer la base. Un anónimo recibe `null` con `UNAUTHENTICATED` en esos campos y conserva los datos públicos; un cliente recibe `FORBIDDEN`; ADMIN, BARISTA y MOZO ven los datos. El resolver de `Pedido.cliente` es explícito: sin él, el resolver por defecto devolvería el contacto a cualquiera. Los loaders de F10 no deciden permisos: la carga ocurre después del control.
 - **Test:** `tests/integration/s30-autorizacion-campo.test.ts` (S30-CA-04: el anónimo no ve el contacto ni otros pedidos de la mesa), resolvers `s30-autorizacion-campo` (acceso directo, con alias y en fragments) y unitario de `soloPersonal`.
 - **Trazabilidad:** spec PR #36 y correcciones `977d227` y `ba225e4`; PR #60; rojo `4cae51d`, verde `a82b734`.
@@ -71,7 +73,8 @@ Base revisada: `dev` en `c2e1734` (10/12/2026).
 ## 31. Mensajes que filtran el esquema
 
 - **Qué es:** los errores sugieren nombres de campos o muestran detalles internos.
-- **Cómo se observó:** el 08/12/2026, en localhost en modo producción, al pedir el campo inexistente `productoz` la respuesta fue HTTP 400 `GRAPHQL_VALIDATION_FAILED` con un mensaje genérico, sin sugerir `productos`.- **Cómo se corrigió:** `hideSchemaDetailsFromClientErrors` en producción, sin stacktraces, y `formatError` reemplaza los mensajes de validación e internos por textos fijos.
+- **Cómo se observó:** el 08/12/2026, en localhost en modo producción, al pedir el campo inexistente `productoz` la respuesta fue HTTP 400 `GRAPHQL_VALIDATION_FAILED` con un mensaje genérico, sin sugerir `productos`.
+- **Cómo se corrigió:** `hideSchemaDetailsFromClientErrors` en producción, sin stacktraces, y `formatError` reemplaza los mensajes de validación e internos por textos fijos.
 - **Test:** `tests/integration/s31-errores-seguros.test.ts` (S31-CA-02, 03) y `tests/unit/s31-errores-seguros.test.ts`.
 - **Trazabilidad:** PR #49; rojo `a5fa5fd`, verde `99ae3ce`.
 - **En un proyecto real:** registraríamos el error completo en el servidor con un identificador y devolveríamos solo ese identificador.
@@ -79,7 +82,8 @@ Base revisada: `dev` en `c2e1734` (10/12/2026).
 ## 32. Tamaño de petición sin límite
 
 - **Qué es:** cuerpos enormes consumen memoria y CPU antes de validar la consulta.
-- **Cómo se observó:** el 08/12/2026, en localhost, un cuerpo con 110.000 caracteres de relleno respondió HTTP 413 `La solicitud supera el límite de tamaño.`- **Cómo se corrigió:** parser propio de `/graphql` con límite de 102400 bytes (100 KiB); responde HTTP 413.
+- **Cómo se observó:** el 08/12/2026, en localhost, un cuerpo con 110.000 caracteres de relleno respondió HTTP 413 `La solicitud supera el límite de tamaño.`
+- **Cómo se corrigió:** parser propio de `/graphql` con límite de 102400 bytes (100 KiB); responde HTTP 413.
 - **Test:** `tests/integration/s32-tamano-peticion.test.ts` (S32-CA-01 a 04).
 - **Trazabilidad:** PR #40; rojo `d6ee2df`, verde `291d7e6`.
 - **En un proyecto real:** limitaríamos también en el proxy de entrada, antes de que la petición llegue a la aplicación.

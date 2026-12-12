@@ -64,7 +64,7 @@ Todo integrado, con su cambio OpenSpec archivado: C01–C08 y E03–E05.
 | Playwright E2E | Verificado | `npm run test:e2e`: 6/6 en Windows, sobre `9d09af5`. |
 | Arranque Docker | Verificado | `up --build --wait` *healthy*. `/api/salud` y `/graphql` responden 200 (proyecto aislado, `9d09af5`). |
 | Pruebas en Windows | **Falla** | 5 defectos de portabilidad reproducibles, detallados en el [informe de reproducibilidad en Windows](reproducibilidad-windows.md). |
-| OpenSpec `validate --all --strict` | **No verificado** | OpenSpec no está instalado en la PC de prueba (Windows). |
+| OpenSpec `validate --all --strict` | Verificado | 23/23 specs válidas, ejecutado por Conrado en Windows sobre `031caff` (12/12/2026). |
 
 ## Documentación y evidencias (D03–D05)
 
@@ -74,7 +74,7 @@ Todo integrado, con su cambio OpenSpec archivado: C01–C08 y E03–E05.
 | README: operaciones GraphQL (L05) | Integrado (#92) | Agregar el link al video. |
 | `REST-VS-GRAPHQL.md` (D03) | Integrado (#89) | Medición REST y GraphQL incluidas; revisar que entre en una página. |
 | `SEGURIDAD-GRAPHQL.md` | Integrado | 8 secciones. |
-| `USO-DE-IA.md` | Integrado (#87) | 5 episodios, 3 de ellos sobre fallas 25–32 (26, 31 y 32). Faltan textos de pedidos y sesiones, marcados como PENDIENTE, que tiene Vladimir. |
+| `USO-DE-IA.md` | Integrado (#87, #91) | 12 episodios, 5 de ellos sobre fallas 25–32 (26, 28, 30, 31 y 32). Los textos de pedido y las sesiones de los episodios 2 a 5 quedan en la sesión de Codex de Vladimir, no exportada; el mínimo de sesiones se cubre con `docs/sesiones/`. |
 | `docs/sesiones/` (3 sesiones) | Integrado (#91) | Conrado exportó C06 (spec), F10 (TDD) y S30 (seguridad). Luca las revisó el 11/12: no hay mails, URLs con credenciales, tokens largos, rutas personales ni cookies sin depurar. |
 | Video de 3–5 minutos | **Pendiente** | Grabarlo y enlazarlo desde el README. |
 | Trazabilidad RED/GREEN | Integrada en `tasks.md` | Muestrear que cada PR de implementación tenga commits de test (rojo) y feat (verde). |
