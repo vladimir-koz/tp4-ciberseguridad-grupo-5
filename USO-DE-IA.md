@@ -1,6 +1,6 @@
 # Uso de IA
 
-Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (10/12/2026): commits, PR y los `tasks.md` archivados de OpenSpec. No se copió ninguna conversación. Cuando un dato solo vive en una sesión que no está en el repositorio, se indica como no disponible y quién la tiene. Los episodios 6 a 12 los agregó Conrado a partir de sus commits y de la transcripción de su sesión de Claude Code, exportada en parte en [`docs/sesiones/`](docs/sesiones/README.md).
+Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (10/12/2026): commits, PR y los `tasks.md` archivados de OpenSpec. La bitácora resume episodios. Las conversaciones originales exportadas están en `docs/sesiones/`. Cuando un tramo aún no se ha exportado, se indica en su episodio. Los episodios 6 a 12 los agregó Conrado a partir de sus commits y de la transcripción de su sesión de Claude Code, exportada en parte en [`docs/sesiones/`](docs/sesiones/README.md).
 
 | # | Tarea | Agente | Falla 25–32 | Defecto en una frase |
 |---|---|---|---|---|
@@ -53,16 +53,16 @@ Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (
 
 - **Fecha:** 08/12/2026.
 - **Integrante y agente:** Vladimir con Codex.
-- **Pedido original:** limitar los alias a 5 por operación y compartir el cupo de 5 fallos de login entre REST y GraphQL. Texto del pedido: no disponible en el repositorio (sesión de Vladimir).
+- **Pedido original:** limitar los alias a 5 por operación y compartir el cupo de 5 fallos de login entre REST y GraphQL. El pedido original y sus ajustes están en la sesión enlazada abajo.
 - **Respuesta generada:** pruebas del RED y la implementación del límite.
 - **Defectos detectados:**
   1. Una prueba nueva del login REST esperaba una política `SameSite` distinta de la real.
   2. En `npm run check:security`, el verificador marcó como SQL la forma en que se armaba la cabecera `RateLimit-Policy`.
 - **Cómo se detectó:** en la primera corrida del RED y en la primera corrida de `check:security`.
 - **Corrección:** la expectativa se ajustó a `SameSite=Lax`, tras confirmarla en el middleware vigente. El armado de la cabecera se cambió sin modificar el verificador.
-- **Resultado:** 25 de 25 casos de la batería aprobados y 37/37 controles críticos.
+- **Resultado:** 19/19 casos específicos de S26, 25/25 en la batería que incluye seis casos de autenticación y 37/37 controles críticos.
 - **Referencias:** PR #51, RED `7c7f8c7`, GREEN `c10215b`. Evidencia en `openspec/changes/archive/2026-12-08-s26-alias-rate-limiting/tasks.md`.
-- **Sesión:** sesión de Codex de Vladimir, no exportada al repositorio.
+- **Sesión:** [Transcripción de Codex de Vladimir](docs/sesiones/2026-12-08-s26-seguridad.md), con SPEC, RED, GREEN y archivado.
 
 ## Episodio 4: S31, mensajes de error seguros (falla 31)
 
@@ -182,6 +182,12 @@ Bitácora de episodios reales con agentes. Se armó leyendo `dev` en `c2e1734` (
 - **Resultado:** E05-CA-01 a 03 aprobados en Chromium.
 - **Referencias:** PR #69.
 - **Sesión:** transcripción de Claude Code de Conrado (tramo no exportado).
+
+## Evidencia adicional de Vladimir: C08, retiro de REST legado
+
+- [Especificación y corrección solicitada en revisión](docs/sesiones/2026-12-10-c08-especificacion.md). PR #85, SPEC revisada en `b2f848b`.
+- [Implementación TDD y archivado](docs/sesiones/2026-12-10-c08-implementacion-tdd.md). PR #86, RED `290b8ee`, GREEN `dc0329d` y archivo `b4a2981`.
+- [Evidencia de pruebas y matriz de equivalencia](openspec/changes/archive/2026-12-10-c08-retirar-rest/tasks.md).
 
 ## Candidatos pendientes
 
