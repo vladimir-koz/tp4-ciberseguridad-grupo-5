@@ -27,6 +27,7 @@ services:
     volumes:
       - datos_origen:/var/lib/postgresql/data
       - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+      - ./docker/migrations:/docker-migrations:ro
     networks:
       - red_origen
     healthcheck:

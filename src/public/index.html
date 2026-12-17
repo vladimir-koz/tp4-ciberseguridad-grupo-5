@@ -22,6 +22,7 @@
     <nav class="nav">
       <a href="#cafe">Café</a>
       <a href="#origenes">Orígenes</a>
+      <a href="#seguimiento">Seguimiento</a>
       <a href="#resenas">Reseñas</a>
       <a href="/admin.html" class="nav-admin">Panel</a>
     </nav>
@@ -131,18 +132,16 @@
             <span>Origen</span>
             <select id="filtro-variedad">
               <option value="">Todos los orígenes</option>
-              <option value="Colombia">Colombia</option>
-              <option value="Etiopía">Etiopía</option>
-              <option value="Brasil">Brasil</option>
             </select>
           </label>
           <label class="field">
             <span>Buscar</span>
-            <input type="search" id="filtro-busqueda" placeholder="espresso, muffin, avellana…">
+            <input type="search" id="filtro-busqueda" maxlength="100" placeholder="espresso, muffin, avellana…">
           </label>
         </div>
       </div>
 
+      <div id="avisos-menu"></div>
       <p class="result-summary" id="resultado-busqueda"></p>
 
       <div class="product-grid" id="productos-grid">
@@ -160,7 +159,7 @@
           <p class="eyebrow">Tu pedido</p>
           <h2>Armá tu pedido</h2>
           <p class="section-lead">
-            Elegí del menú y decinos en qué mesa lo servimos.
+            Elegí del menú y pedí para retirar en la barra o para una mesa.
           </p>
         </header>
 
@@ -172,16 +171,25 @@
           <h3>Datos del pedido</h3>
           <div class="grid-2">
             <label class="field">
-              <span>Mesa</span>
-              <input type="text" id="pedido-mesa" name="mesa" required minlength="1" maxlength="10" placeholder="Ej: 4">
+              <span>Mesa o retiro</span>
+              <select id="pedido-mesa" name="mesa" aria-describedby="pedido-estado-mesas">
+                <option value="">Para retirar</option>
+              </select>
             </label>
             <label class="field">
-              <span>Tu nombre</span>
-              <input type="text" id="pedido-cliente" name="cliente" required minlength="2" maxlength="40" placeholder="Ej: Ana">
+              <span>Tu nombre (opcional)</span>
+              <input type="text" id="pedido-cliente" name="cliente" minlength="2" maxlength="40" placeholder="Ej: Ana">
             </label>
           </div>
-          <button type="submit" class="btn btn-primary btn-block">Enviar pedido a la barra</button>
-          <p class="form-feedback" id="pedido-feedback"></p>
+          <p class="form-feedback" id="pedido-estado-mesas" role="status" hidden></p>
+          <button type="button" id="pedido-reintentar-mesas" class="link-danger" hidden>Reintentar carga de mesas</button>
+          <button type="submit" id="pedido-enviar" class="btn btn-primary btn-block">Enviar pedido a la barra</button>
+          <p class="form-feedback" id="pedido-feedback" role="status"></p>
+          <div id="pedido-confirmado" class="form-feedback is-ok" hidden>
+            <strong>Pedido #<output id="pedido-confirmado-id"></output> confirmado</strong>
+            <p id="pedido-confirmado-detalle"></p>
+            <button type="button" class="btn btn-ghost" id="pedido-seguir">Seguir este pedido</button>
+          </div>
         </form>
       </div>
 
@@ -190,7 +198,7 @@
           <h3>Tu pedido</h3>
           <ul class="summary-list" id="resumen-carrito"></ul>
           <div class="summary-total">
-            <span>Total</span>
+            <span>Total estimado</span>
             <strong id="resumen-total">$ 0,00</strong>
           </div>
           <p class="muted small">Los precios se calculan en el servidor a partir
@@ -198,6 +206,30 @@
         </div>
       </aside>
 
+    </div>
+  </section>
+
+  <!-- ===================== SEGUIMIENTO ===================== -->
+  <section id="seguimiento" class="section">
+    <div class="wrap">
+      <header class="section-head">
+        <p class="eyebrow">Tu pedido</p>
+        <h2>Seguí tu pedido</h2>
+        <p class="section-lead">
+          Ingresá el número que recibiste al confirmar el pedido para ver en qué
+          estado está.
+        </p>
+      </header>
+
+      <form class="card form-card" id="form-seguimiento" novalidate>
+        <label class="field">
+          <span>Número de pedido</span>
+          <input type="text" id="seguimiento-id" name="pedido" inputmode="numeric" maxlength="10" autocomplete="off" required>
+        </label>
+        <button type="submit" class="btn btn-primary btn-block">Consultar</button>
+        <p class="form-feedback" id="seguimiento-aviso" role="status" aria-live="polite"></p>
+        <div class="summary-card" id="seguimiento-resultado" hidden></div>
+      </form>
     </div>
   </section>
 
@@ -210,32 +242,52 @@
       </header>
 
       <div class="reviews-layout">
-        <form class="card form-card" id="form-resena">
-          <h3>Dejá tu reseña</h3>
-          <label class="field">
-            <span>Tu nombre</span>
-            <input type="text" id="resena-autor" name="autor" required minlength="2" maxlength="40" placeholder="¿Cómo te llamás?">
-          </label>
-          <label class="field">
-            <span>Puntuación</span>
-            <select id="resena-calificacion" name="calificacion" required>
-              <option value="5">★★★★★ — Excelente</option>
-              <option value="4">★★★★ — Muy bueno</option>
-              <option value="3">★★★ — Bueno</option>
-              <option value="2">★★ — Regular</option>
-              <option value="1">★ — Malo</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Tu opinión</span>
-            <textarea id="resena-texto" name="texto" rows="4" required minlength="3" maxlength="280" placeholder="¿Qué te gustó?"></textarea>
-          </label>
-          <button type="submit" class="btn btn-primary btn-block">Publicar reseña</button>
-          <p class="form-feedback" id="resena-feedback"></p>
-        </form>
+        <div>
+          <form class="card form-card" id="form-acceso-sitio" method="post" novalidate hidden>
+            <h3>Iniciá sesión para publicar</h3>
+            <label class="field">
+              <span>Usuario</span>
+              <input type="text" id="acceso-usuario" name="usuario" autocomplete="username" required disabled>
+            </label>
+            <label class="field">
+              <span>Contraseña</span>
+              <input type="password" id="acceso-contrasena" name="contrasena" autocomplete="current-password" required disabled>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block" id="acceso-enviar" disabled>Iniciar sesión</button>
+          </form>
+          <div id="sesion-sitio" hidden>
+            <p>Sesión iniciada como <strong id="sesion-identidad"></strong></p>
+            <button type="button" class="btn btn-ghost" id="sesion-salir" disabled>Cerrar sesión</button>
+          </div>
+          <p class="form-feedback" id="sesion-feedback" role="status">Consultando la sesión…</p>
+          <button type="button" class="btn btn-ghost" id="sesion-reintentar" hidden disabled>Reintentar consulta de sesión</button>
 
-        <div class="reviews-list" id="lista-resenas">
-          <p class="empty">Cargando reseñas…</p>
+          <form class="card form-card" id="form-resena" method="post" novalidate hidden>
+            <h3>Dejá tu reseña</h3>
+            <label class="field">
+              <span>Puntuación</span>
+              <select id="resena-calificacion" name="calificacion" required disabled>
+                <option value="5">★★★★★ — Excelente</option>
+                <option value="4">★★★★ — Muy bueno</option>
+                <option value="3">★★★ — Bueno</option>
+                <option value="2">★★ — Regular</option>
+                <option value="1">★ — Malo</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Tu opinión</span>
+              <textarea id="resena-texto" name="texto" rows="4" required disabled placeholder="¿Qué te gustó?"></textarea>
+            </label>
+            <button type="submit" class="btn btn-primary btn-block" id="resena-publicar" disabled>Publicar reseña</button>
+          </form>
+          <p class="form-feedback" id="resena-feedback" role="status" hidden></p>
+        </div>
+        <div>
+          <div class="reviews-list" id="lista-resenas">
+            <p class="empty">Cargando reseñas…</p>
+          </div>
+          <p class="form-feedback" id="resenas-feedback" role="status" hidden></p>
+          <button type="button" class="btn btn-ghost" id="resenas-continuar" hidden disabled>Cargar más reseñas</button>
         </div>
       </div>
     </div>
@@ -256,6 +308,7 @@
   </div>
 </footer>
 
-<script src="/js/app.js"></script>
+<script type="module" src="/js/app.js"></script>
+<script type="module" src="/js/seguimiento.js"></script>
 </body>
 </html>

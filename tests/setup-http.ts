@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { loadEnvFile } from 'node:process';
 import type { Pool, PoolClient } from 'pg';
 import { afterAll, beforeAll } from 'vitest';
+import { esDestinoP04, RESERVA_P04 } from '../src/db/pruebas';
 
 if (!process.env.TEST_DATABASE_URL && existsSync('.env.test')) {
   loadEnvFile('.env.test');
@@ -35,28 +36,12 @@ beforeAll(async () => {
   ({ pool } = await import('../src/db'));
   conexion = await pool.connect();
 
-  const destino = await conexion.query<{ apto: boolean }>(`
-    SELECT
-      current_database() = 'origen_test'
-      AND current_user = 'origen_test_app'
-      AND session_user = current_user
-      AND current_setting('server_version_num')::integer BETWEEN 160000 AND 169999
-      AND NOT (rol.rolsuper OR rol.rolcreatedb OR rol.rolcreaterole
-               OR rol.rolreplication OR rol.rolbypassrls)
-      AND NOT has_database_privilege(current_database(), 'CREATE')
-      AND NOT has_schema_privilege('public', 'CREATE')
-      AND COALESCE(shobj_description(base.oid, 'pg_database') = 'cafeteria-origen:testing', false)
-      AS apto
-    FROM pg_catalog.pg_database base
-    JOIN pg_catalog.pg_roles rol ON rol.rolname = current_user
-    WHERE base.datname = current_database()
-  `);
-  if (destino.rows[0]?.apto !== true) {
+  if (!(await esDestinoP04(conexion))) {
     throw new Error('La conexión no corresponde a la base PostgreSQL 16 dedicada a pruebas. Revisá la preparación del README.');
   }
 
   // La reserva pertenece a esta conexión y también serializa dos procesos de Vitest.
-  await conexion.query('SELECT pg_advisory_lock($1)', [256604]);
+  await conexion.query('SELECT pg_advisory_lock($1)', [RESERVA_P04]);
   fixtureReservado = true;
   await limpiarFixtures(conexion);
 });

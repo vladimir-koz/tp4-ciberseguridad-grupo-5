@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { ApolloServer } from '@apollo/server';
+import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/disabled';
 import path from 'path';
 import express, { type Express, type Router } from 'express';
 import helmet from 'helmet';
@@ -7,17 +8,16 @@ import helmet from 'helmet';
 import config from './config';
 import type { ContextoGraphQL } from './graphql/contexto';
 import { crearRouterGraphQL } from './graphql/http';
+import { ItemPedido } from './graphql/resolvers/ItemPedido';
+import { Mesa } from './graphql/resolvers/Mesa';
+import { Mutation } from './graphql/resolvers/Mutation';
+import { Pedido } from './graphql/resolvers/Pedido';
+import { Producto } from './graphql/resolvers/Producto';
 import { Query } from './graphql/resolvers/Query';
-import { formatError } from './graphql/seguridad';
+import { Resena } from './graphql/resolvers/Resena';
+import { formatError, opcionesDeValidacion, pluginLimiteDeCosto } from './graphql/seguridad';
 import { rutaNoEncontrada, manejadorErrores } from './middleware/errores';
-import { emitirTokenCsrf, verificarCsrf } from './middleware/csrf';
-import authRoutes from './routes/auth.routes';
-import productosRoutes from './routes/productos.routes';
-import pedidosRoutes from './routes/pedidos.routes';
-import reportesRoutes from './routes/reportes.routes';
-import comentariosRoutes from './routes/comentarios.routes';
 import adminRoutes from './routes/admin.routes';
-import debugRoutes from './routes/debug.routes';
 
 function crearExpress(graphql?: Router) {
   const app = express();
@@ -48,17 +48,6 @@ function crearExpress(graphql?: Router) {
 
   if (graphql) app.use(graphql);
 
-  /**
-   * FALLA — Ajustes de configuración (OWASP A05:2021)
-   *
-   * Faltan:
-   *  - límite de tamaño del cuerpo más estricto por ruta
-   *  - rate limiting global
-   *  - política de CORS restringida al propio origen
-   */
-  app.use(express.json({ limit: '1mb' }));
-  app.use(express.urlencoded({ extended: true }));
-
   // Archivos subidos por el panel de administración.
   // Sólo se sirven imágenes (aunque en la carpeta haya quedado otra cosa) y con
   // una CSP "sandbox": si algún contenido activo llegara a colarse, el navegador
@@ -85,19 +74,7 @@ function crearExpress(graphql?: Router) {
     res.json({ ok: true, servicio: 'cafeteria-origen', hora: new Date().toISOString() });
   });
 
-  // Anti-CSRF: el token se pide con GET y se exige en todo POST/PUT/PATCH/DELETE
-  // de la API (ver middleware/csrf.ts). Va después de los parsers del cuerpo
-  // (el token puede venir en `_csrf`) y antes de todas las rutas.
-  app.get('/api/csrf-token', emitirTokenCsrf);
-  app.use('/api', verificarCsrf);
-
-  app.use('/api/auth', authRoutes);
-  app.use('/api/productos', productosRoutes);
-  app.use('/api/pedidos', pedidosRoutes);
-  app.use('/api/reportes', reportesRoutes);
-  app.use('/api/comentarios', comentariosRoutes);
   app.use('/api/admin', adminRoutes);
-  app.use('/api/_diagnostico', debugRoutes);
 
   app.use('/api', rutaNoEncontrada);
 
@@ -113,16 +90,30 @@ interface Aplicacion {
 }
 
 export async function crearAplicacion(): Promise<Aplicacion> {
-  const typeDefs = await readFile(path.join(__dirname, 'graphql', 'schema.graphql'), 'utf8');
+  const typeDefs = [await readFile(path.join(__dirname, 'graphql', 'schema.graphql'), 'utf8')];
+  let mutaciones = Mutation;
+  if (config.nodeEnv === 'test') {
+    const { PreparacionE2E } = await import('./graphql/resolvers/PreparacionE2E');
+    typeDefs.push(await readFile(path.join(__dirname, 'graphql', 'schema.test.graphql'), 'utf8'));
+    mutaciones = { ...Mutation, ...PreparacionE2E };
+  }
+  const esProduccion = config.nodeEnv === 'production';
   const apollo = new ApolloServer<ContextoGraphQL>({
     typeDefs,
-    resolvers: { Query },
+    resolvers: { Query, Mutation: mutaciones, Producto, Pedido, ItemPedido, Mesa, Resena },
     csrfPrevention: true,
     allowBatchedHttpRequests: false,
+    introspection: !esProduccion,
+    hideSchemaDetailsFromClientErrors: esProduccion,
     includeStacktraceInErrorResponses: false,
     stopOnTerminationSignals: false,
     status400ForVariableCoercionErrors: true,
     formatError,
+    ...opcionesDeValidacion,
+    plugins: [
+      pluginLimiteDeCosto<ContextoGraphQL>(),
+      ...(esProduccion ? [ApolloServerPluginLandingPageDisabled()] : []),
+    ],
   });
 
   await apollo.start();

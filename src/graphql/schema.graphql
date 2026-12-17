@@ -12,6 +12,178 @@ type Usuario {
   nombre: String
 }
 
+enum TipoProducto {
+  EXPRESO
+  FILTRADO
+  PASTELERIA
+}
+
+type Variedad {
+  nombre: String!
+  descripcion: String!
+}
+
+type Producto {
+  id: ID!
+  tipo: TipoProducto!
+  nombre: String!
+  descripcion: String
+  tamanio: String
+  gramosCafe: Int
+  variedad: Variedad
+  precio: Int!
+}
+
+input FiltroProductos {
+  tipo: TipoProducto
+  origen: String
+  texto: String
+  precioMax: Int
+}
+
+type Resena {
+  id: ID!
+  autor: String
+  texto: String
+  puntaje: Int
+  creadaEn: String
+}
+
 type Query {
   yo: Usuario
+  productos(filtro: FiltroProductos, limit: Int, offset: Int): [Producto!]!
+  producto(id: ID!): Producto
+  pedido(id: ID!): Pedido
+  pedidos(mesaId: Int, estado: EstadoPedido, limit: Int, offset: Int): [Pedido!]!
+  mesas(limit: Int, offset: Int): [Mesa!]!
+  variedades: [Variedad!]!
+  resenas(limit: Int, offset: Int): [Resena!]!
+}
+
+enum EstadoPedido {
+  PENDIENTE
+  EN_PREPARACION
+  LISTO
+  ENTREGADO
+  CANCELADO
+}
+
+input ItemPedidoInput {
+  productoId: ID!
+  cantidad: Int!
+}
+
+input NuevoPedidoInput {
+  mesaId: Int
+  cliente: String
+  items: [ItemPedidoInput!]!
+}
+
+type Mesa {
+  id: ID!
+  numero: Int!
+  "Solo ADMIN, BARISTA o MOZO."
+  pedidos(estado: EstadoPedido, limit: Int, offset: Int): [Pedido!]
+}
+
+type ItemPedido {
+  producto: Producto!
+  cantidad: Int!
+  subtotal: Int!
+}
+
+type Pedido {
+  id: ID!
+  mesa: Mesa
+  estado: EstadoPedido!
+  items: [ItemPedido!]!
+  total: Int!
+  creadoEn: String!
+  "Contacto del cliente. Solo ADMIN, BARISTA o MOZO."
+  cliente: String
+}
+
+type Mutation {
+  login(usuario: String!, contrasena: String!): Usuario!
+  logout: Boolean!
+  crearPedido(input: NuevoPedidoInput!): Pedido!
+  cambiarEstadoPedido(id: ID!, estado: EstadoPedido!): Pedido!
+  crearResena(texto: String!, puntaje: Int!): Resena!
+  eliminarResena(id: ID!): Boolean!
+}
+
+extend type Query {
+  usuarios: [Usuario!]!
+  usuariosPaginados(limit: Int, offset: Int): [Usuario!]!
+  productosAdmin(activo: Boolean = true, limit: Int, offset: Int): [ProductoAdministrado!]!
+  variedadesAdmin: [Variedad!]!
+  facturacion: Facturacion!
+  cantidadVendidaPorTipo(limit: Int, offset: Int): [CantidadVendidaPorTipo!]!
+  masVendido: ProductoMasVendido
+  ticketPromedio: TicketPromedio!
+  ventasPorVariedad(variedad: String!, limit: Int, offset: Int): [VentaPorVariedad!]!
+  reportePorOrigen(desde: String, hasta: String): [ReporteOrigen!]!
+}
+
+extend type Mutation {
+  cambiarRol(usuarioId: ID!, rol: Rol!): Usuario!
+  actualizarUsuario(usuarioId: ID!, input: ActualizarUsuarioInput!): Usuario!
+  crearProducto(input: ProductoAdministradoInput!): ProductoAdministrado!
+  actualizarProducto(productoId: ID!, input: ActualizarProductoInput!, activo: Boolean): ProductoAdministrado!
+  desactivarProducto(productoId: ID!): ProductoAdministrado!
+  cambiarContrasenaPropia(nueva: String!): Boolean!
+  probarConexion(host: String!): Boolean!
+  csrfTokenImagenes: String!
+}
+
+input ActualizarUsuarioInput {
+  usuario: String
+  nombre: String
+}
+
+input ProductoAdministradoInput {
+  nombre: String!
+  tipo: TipoProducto!
+  variedad: String
+  tamanio: String
+  gramosCafe: Int
+  precioBase: String! = "0"
+  precioPorGramo: String! = "0"
+  descripcion: String
+}
+
+input ActualizarProductoInput {
+  nombre: String
+  tipo: TipoProducto
+  variedad: String
+  tamanio: String
+  gramosCafe: Int
+  precioBase: String
+  precioPorGramo: String
+  descripcion: String
+}
+
+type ProductoAdministrado {
+  id: ID!
+  nombre: String!
+  tipo: String!
+  variedad: String
+  tamanio: String
+  gramosCafe: Int
+  descripcion: String
+  activo: Boolean!
+  precioBase: String!
+  precioPorGramo: String!
+  precio: Int
+}
+
+type Facturacion { facturado: String!, pedidos: String! }
+type CantidadVendidaPorTipo { tipo: String!, unidades: String! }
+type ProductoMasVendido { id: ID!, nombre: String!, tipo: String!, unidades: String! }
+type TicketPromedio { promedio: String! }
+type VentaPorVariedad { variedad: String!, nombre: String!, unidades: String!, total: String! }
+type ReporteOrigen {
+  origen: String!
+  unidades: Int!
+  facturado: Int!
 }

@@ -29,7 +29,7 @@ export interface DatosProducto {
   gramos: number | null;
   precio_base: Numerico;
   precio_por_gramo: Numerico;
-  descripcion: string;
+  descripcion: string | null;
 }
 
 /** Fila de la tabla `productos`. */
@@ -86,13 +86,37 @@ export interface PedidoConItems extends Pedido {
   items: PedidoItem[];
 }
 
+export interface MesaPersistida {
+  id: number;
+  numero: number;
+}
+
+export type ReferenciaMesaPedido =
+  | { tipo: 'mesa'; mesa: MesaPersistida }
+  | { tipo: 'retiro' }
+  | { tipo: 'pendiente' }
+  | { tipo: 'sin_dato' };
+
+export type PedidoItemPersistido = Omit<PedidoItem, 'producto_nombre'> & { productoVenta?: ProductoConPrecio };
+
+export type PedidoCabecera = Pick<Pedido, 'id' | 'estado' | 'total' | 'creado_en'> & {
+  mesa_id: number | null;
+  /** S30: contacto del cliente; solo lo entrega el resolver protegido de Pedido.cliente. */
+  cliente?: string | null;
+};
+
+export interface PedidoProyectable extends PedidoCabecera {
+  itemsVenta?: PedidoItemPersistido[];
+  referenciaVenta?: ReferenciaMesaPedido;
+}
+
 /** Fila de la tabla `comentarios`. */
 export interface Comentario {
   id: number;
   autor: string | null;
   texto: string | null;
   calificacion: number | null;
-  creado_en: Date;
+  creado_en: Date | null;
 }
 
 /** Error con código de estado HTTP opcional. */

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Barra — Cafetería Origen</title>
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>&#9749;</text></svg>">
+</head>
+<body class="admin-body">
+
+<header class="site-header admin-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/">
+      <span class="brand-mark">O</span>
+      <span class="brand-text">
+        <strong>Origen</strong>
+        <small>cola de la barra</small>
+      </span>
+    </a>
+    <div class="admin-user" id="sesion" hidden>
+      <span id="nombre-usuario"></span>
+      <button type="button" class="btn" id="salir">Cerrar sesión</button>
+    </div>
+  </div>
+</header>
+
+<main class="admin-main" id="barra-app">
+  <div class="wrap">
+    <p class="muted" id="aviso" role="status" aria-live="polite"></p>
+
+    <section class="card login-card" id="acceso" hidden>
+      <h1>Iniciar sesión</h1>
+      <p class="muted">Acceso para el personal de barra.</p>
+      <form id="form-acceso" novalidate>
+        <label class="field">
+          <span>Usuario</span>
+          <input type="text" id="usuario" name="usuario" autocomplete="username" required>
+        </label>
+        <label class="field">
+          <span>Contraseña</span>
+          <input type="password" id="contrasena" name="contrasena" autocomplete="current-password" required>
+        </label>
+        <button type="submit" class="btn btn-primary">Ingresar</button>
+      </form>
+    </section>
+
+    <section id="cola" hidden>
+      <div class="card">
+        <h2>Pendientes</h2>
+        <ul class="lista-pedidos" id="lista-pendientes"></ul>
+      </div>
+      <div class="card">
+        <h2>En preparación</h2>
+        <ul class="lista-pedidos" id="lista-en-preparacion"></ul>
+      </div>
+      <p class="muted">La cola se actualiza cada 10 segundos.</p>
+    </section>
+  </div>
+</main>
+
+<script type="module" src="/js/barra.js"></script>
+</body>
+</html>

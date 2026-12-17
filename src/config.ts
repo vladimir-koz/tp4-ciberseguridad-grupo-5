@@ -74,6 +74,7 @@ if (secretoSesion.length < SECRETO_LONGITUD_MINIMA) {
 export default {
   port: Number(process.env.PORT || 3000),
   nodeEnv,
+  tokenFixturesE2E: nodeEnv === 'test' ? process.env.E2E_FIXTURES_TOKEN : undefined,
   db,
 
   // Firma del token anti-CSRF: viene del entorno o es aleatorio por arranque.
