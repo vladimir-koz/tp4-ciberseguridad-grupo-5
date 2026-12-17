@@ -4,6 +4,14 @@ Aplicación para el trabajo final de Programación IV de UTN FRBB. El sitio perm
 
 La base del proyecto está identificada por el tag `tp4-final`. Su [documentación histórica](docs/tp4/README.md) y su [informe](docs/tp4/informe/INFORME.md) quedan en `docs/tp4/`.
 
+## Video de presentación
+
+[Ver video de presentación del trabajo final](https://drive.google.com/drive/folders/1_tpsLu1lg2pPIdc1UXBe8cpImUXFDUV0?usp=sharing)
+
+Presentamos el desarrollo de la funcionalidad F10, la resolución
+del problema N+1 mediante DataLoader, el proceso SDD y TDD y la
+detección y corrección de un error del agente de IA.
+
 ## Requisitos
 
 | Herramienta | Versión | Para qué |
